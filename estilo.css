@@ -117,3 +117,96 @@ code { background: var(--ficha); padding: 1px 6px; border-radius: 5px; }
 .poke.acompanante { border-color: #f5c542; }
 .acomp { margin: -4px 0 12px; color: var(--suave); }
 .acomp b { color: var(--texto); }
+
+/* Navegación de la cabecera */
+.nav { display: flex; gap: 4px; margin-right: auto; }
+.nav a { text-decoration: none; padding: 7px 12px; border-radius: 8px; color: var(--suave); font-weight: 600; }
+.nav a:hover { color: var(--texto); background: var(--ficha); }
+.nav a[aria-current="page"] { color: var(--texto); background: var(--ficha); box-shadow: inset 0 -2px 0 var(--acento); }
+
+/* Imágenes del catálogo a otros tamaños (la hoja es de 72 px por Pokémon) */
+.img.grande { width: var(--celda); height: var(--celda); transform: scale(1.5); transform-origin: center; margin: 18px; flex: none; }
+.img.mini { display: inline-block; width: var(--celda); height: var(--celda); zoom: .45; vertical-align: middle; margin: 0 4px; }
+.img.vacio { background: var(--borde); border-radius: 50%; }
+
+/* Ficha del acompañante */
+.ficha-acomp {
+  display: flex; gap: 20px; align-items: center; flex-wrap: wrap;
+  background: var(--ficha); border: 1px solid #f5c542; border-radius: 14px; padding: 14px 20px; margin: 0 0 18px; max-width: 760px;
+}
+.ficha-acomp .datos { flex: 1; min-width: 240px; }
+.ficha-acomp .titulo { display: flex; align-items: baseline; gap: 10px; font-size: 20px; }
+.ficha-acomp .etq { color: #f5c542; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.nivel-xp { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 10px; }
+.nivel-xp .nv { font-weight: 800; color: var(--ok); }
+.nivel-xp .xp { color: var(--suave); font-size: 13px; font-variant-numeric: tabular-nums; }
+.barra-vida { display: inline-block; width: 160px; height: 8px; border-radius: 4px; background: var(--borde); overflow: hidden; vertical-align: middle; }
+.barra-vida i { display: block; height: 100%; background: var(--ok); transition: width .6s ease; }
+.barra-vida.xp i { background: #5aa9ff; }
+.movs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.movs li { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border-radius: 8px; background: #2b2f44; }
+.movs .pos { color: var(--suave); font-size: 12px; font-variant-numeric: tabular-nums; }
+.movs small { color: var(--suave); margin-left: auto; }
+.movs li.libre { color: var(--suave); font-style: italic; background: transparent; border: 1px dashed var(--borde); }
+.ficha-acomp .ayuda { margin: 10px 0 0; font-size: 12px; color: var(--suave); }
+
+/* Lista de combates */
+.combates-entrenador { max-width: 760px; margin: 0 0 22px; }
+.combates-entrenador h2 { font-size: 16px; margin: 0 0 8px; }
+.lista-combates { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 900px; }
+.lista-combates a {
+  display: grid; grid-template-columns: 48px 1fr auto auto; gap: 12px; align-items: center;
+  padding: 8px 14px; border-radius: 10px; background: var(--ficha); text-decoration: none;
+}
+.lista-combates a:hover { background: #2b2f44; }
+.lista-combates .num { color: var(--suave); font-variant-numeric: tabular-nums; }
+.lista-combates .lados small { color: var(--suave); }
+.lista-combates .vs { color: var(--acento); font-weight: 800; margin: 0 8px; font-size: 12px; }
+.lista-combates .res { font-weight: 700; color: var(--shiny); }
+.lista-combates .cuando { color: var(--suave); font-size: 12px; }
+
+/* Un combate */
+.combate { max-width: 900px; margin: 0 auto; }
+.combate h1 { font-size: 26px; margin: 0; }
+.combate .resumen { color: var(--suave); margin: 2px 0 18px; }
+.volver { margin: 0 0 8px; }
+.volver a { color: var(--suave); text-decoration: none; }
+.ring { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; }
+.ring .vs { align-self: center; font-weight: 900; font-size: 22px; color: var(--acento); }
+.luchador {
+  position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
+  background: var(--ficha); border: 1px solid var(--borde); border-radius: 14px; padding: 10px 14px 14px;
+}
+.luchador.ganador { border-color: var(--shiny); }
+.luchador .quien { font-size: 18px; }
+.luchador .nv { color: var(--ok); font-weight: 700; font-size: 14px; }
+.luchador .entrenador-de { color: var(--suave); font-size: 13px; margin: 2px 0 10px; }
+.luchador .vida { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.luchador .vida .barra-vida { width: 100%; max-width: 240px; height: 10px; }
+.luchador .ps { font-size: 13px; color: var(--suave); font-variant-numeric: tabular-nums; }
+.luchador .corona { position: absolute; top: 8px; right: 10px; font-size: 12px; font-weight: 800; color: var(--shiny); }
+.combate.repitiendo .corona { visibility: hidden; }
+.resultado { margin: 16px 0; padding: 12px 16px; border-radius: 12px; background: #2b2f44; }
+.resultado p { margin: 4px 0; }
+.resultado small, .resultado .nota { color: var(--suave); }
+.resultado .premio { color: #f5c542; }
+.controles { margin: 0 0 10px; }
+.turnos { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.turno { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 7px 12px; border-radius: 8px; background: var(--ficha); border-left: 3px solid #5aa9ff; }
+.turno.b { border-left-color: var(--acento); }
+.turno .n { color: var(--suave); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.turno .ps { color: var(--suave); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.combate.repitiendo .turno { display: none; }
+.combate.repitiendo .turno.visto { display: grid; }
+.turno.actual { background: #2b2f44; outline: 1px solid var(--texto); }
+
+@media (max-width: 600px) {
+  .nav { order: 3; width: 100%; }
+  .ring { grid-template-columns: 1fr; }
+  .ring .vs { justify-self: center; }
+  .movs { grid-template-columns: 1fr; }
+  .lista-combates a { grid-template-columns: 40px 1fr; }
+  .lista-combates .res, .lista-combates .cuando { grid-column: 2; }
+  .turno { grid-template-columns: 28px 1fr; }
+  .turno .ps { grid-column: 2; }
+}
