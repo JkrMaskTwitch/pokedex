@@ -129,7 +129,7 @@
         const movs = (ac.m || [null, null, null, null]).map((m, i) => m
           ? `<li><span class="pos">${i + 1}</span><b>${esc(m[0])}</b><small>${m[1] > 0 ? 'poder ' + m[1] : 'sin daño'}</small></li>`
           : `<li class="libre"><span class="pos">${i + 1}</span>hueco libre</li>`).join('');
-        acomp = `<div class="ficha-acomp">
+        acomp = `<div class="ficha-acomp" id="acompanante">
           ${sprite(p, 'grande')}
           <div class="datos">
             <div class="titulo"><span class="etq">★ Acompañante</span><b>${esc(p.nombre)}</b></div>
@@ -162,6 +162,8 @@
     document.getElementById('filtroTexto').addEventListener('input', ev => { estado.texto = ev.target.value; pintar(login, cap); });
     enlacesInternos(app);
     pintar(login, cap);
+    // !acompañante / !movimientos enlazan a ...?e=usuario#acompanante: ir directo a la ficha
+    if (location.hash === '#acompanante') { const fa = document.getElementById('acompanante'); if (fa) fa.scrollIntoView({ block: 'start' }); }
   }
 
   // ---- Combates ----------------------------------------------------------------
