@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mask Pokédex</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="cabecera">
+  <a class="logo" href="./">Mask <span>Pokédex</span></a>
+  <form id="buscarEntrenador" class="buscador" autocomplete="off">
+    <input id="entrada" type="search" placeholder="Tu nombre de Twitch" aria-label="Nombre de Twitch" list="listaEntrenadores">
+    <datalist id="listaEntrenadores"></datalist>
+    <button type="submit">Ver Pokédex</button>
+  </form>
+</header>
+
+<main id="app">
+  <p class="cargando">Cargando…</p>
+</main>
+
+<footer class="pie">
+  <span id="actualizado"></span>
+  <span>Captura Pokémon en el directo canjeando «Invocar un Pokemon» y usa <code>!pokedex</code> en el chat.</span>
+</footer>
+
+<script src="catalogo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
