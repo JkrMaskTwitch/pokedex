@@ -9,13 +9,13 @@
   const NOMBRES = { normal: 'Normal', shiny: 'Shiny', regional: 'Regional', forma: 'Formas', mega: 'Mega', gigamax: 'Gigamax', dominante: 'Dominante' };
   const ORDEN = ['normal', 'shiny', 'regional', 'forma', 'mega', 'gigamax', 'dominante'];
 
-  // Pestañas: cada una es una lista de {clave, nombre, dex, hoja, idx}
+  // Pestañas: cada una es una lista de {clave, nombre, dex, hoja, idx, anim}
   const TABS = {};
   for (const c of CAT.cats) {
-    TABS[c.id] = c.items.map((it, i) => ({ clave: it[0], nombre: it[1], dex: it[2], hoja: c.id, idx: i, sh: it[3] === 1 }));
+    TABS[c.id] = c.items.map((it, i) => ({ clave: it[0], nombre: it[1], dex: it[2], hoja: c.id, idx: i, anim: it[4] }));
   }
   TABS.shiny = [];
-  for (const c of CAT.cats) c.items.forEach((it, i) => { if (it[3] === 1) TABS.shiny.push({ clave: it[0], nombre: it[1], dex: it[2], hoja: c.id + '_shiny', idx: i }); });
+  for (const c of CAT.cats) c.items.forEach((it, i) => { if (it[3] === 1) TABS.shiny.push({ clave: it[0], nombre: it[1], dex: it[2], hoja: c.id + '_shiny', idx: i, anim: it[5] }); });
   const tabs = ORDEN.filter(t => TABS[t] && TABS[t].length);
 
   let datos = null, estado = { tab: 'normal', filtro: 'todos', texto: '' };
@@ -120,13 +120,52 @@
     const html = lista.map(p => {
       const tiene = cap[t].has(p.clave);
       const pos = `-${(p.idx % cols) * cel}px -${Math.floor(p.idx / cols) * cel}px`;
-      return `<div class="poke ${tiene ? 'tiene' : 'falta'}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}">
+      return `<div class="poke ${tiene ? 'tiene' : 'falta'}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}">
         ${tiene ? '<span class="marca ok">●</span>' : ''}
         <div class="img" style="background-image:url(img/${p.hoja}.jpg);background-position:${pos}"></div>
         <div class="n">#${String(p.dex).padStart(4, '0')}</div><div class="nom">${esc(p.nombre)}</div></div>`;
     }).join('');
     document.getElementById('rejilla').innerHTML = html || '<p class="aviso">Nada que mostrar con este filtro.</p>';
   }
+
+  // ---- Animación: al pasar el ratón (o al tocar en el móvil) se cambia la miniatura por la animación ----
+  const rejillaDe = () => document.getElementById('rejilla');
+  let actual = null, espera = 0, tipoPuntero = 'mouse';
+  function animar(el) {
+    if (actual === el) return;
+    parar();
+    const ruta = el.dataset.anim; if (!ruta) return;
+    actual = el;
+    const img = new Image(); img.className = 'anim'; img.alt = '';
+    img.onload = () => { if (actual === el) el.classList.add('animando'); };
+    img.src = 'anim/' + ruta.split('/').map(encodeURIComponent).join('/') + '.gif';
+    el.querySelector('.img').appendChild(img);
+  }
+  function parar() {
+    clearTimeout(espera);
+    if (!actual) return;
+    actual.classList.remove('animando');
+    const img = actual.querySelector('img.anim'); if (img) img.remove();
+    actual = null;
+  }
+  document.addEventListener('pointerdown', ev => { tipoPuntero = ev.pointerType || 'mouse'; }, true);
+  document.addEventListener('pointerover', ev => {
+    if (ev.pointerType && ev.pointerType !== 'mouse') return;
+    const el = ev.target.closest && ev.target.closest('.poke'); if (!el || !rejillaDe() || !rejillaDe().contains(el)) return;
+    clearTimeout(espera); espera = setTimeout(() => animar(el), 120);   // un poco de espera: al cruzar la rejilla no se cargan todas
+  });
+  document.addEventListener('pointerout', ev => {
+    if (ev.pointerType && ev.pointerType !== 'mouse') return;
+    const el = ev.target.closest && ev.target.closest('.poke'); if (!el) return;
+    if (ev.relatedTarget && el.contains(ev.relatedTarget)) return;
+    clearTimeout(espera); if (actual === el) parar();
+  });
+  document.addEventListener('click', ev => {
+    if (tipoPuntero === 'mouse') return;
+    const el = ev.target.closest && ev.target.closest('.poke');
+    if (!el) { parar(); return; }
+    if (actual === el) parar(); else animar(el);
+  });
 
   document.getElementById('buscarEntrenador').addEventListener('submit', ev => {
     ev.preventDefault();
