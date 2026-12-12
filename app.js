@@ -87,9 +87,16 @@
     const nombre = e.n || login;
     document.title = nombre + ' · Mask Pokédex';
     const cap = capturasDe(login), tot = contar(login);
+    // Acompañante (lo elige con !acompañante en el chat) y su nivel
+    let acomp = '';
+    if (e.a) {
+      let p = null; for (const t of tabs) { p = TABS[t].find(x => String(x.clave) === String(e.a)); if (p) break; }
+      const nv = e.nv && e.nv[e.a];
+      if (p) acomp = `<p class="acomp">★ Acompañante: <b>${esc(p.nombre)}</b>${nv ? ` · nivel ${nv}` : ''}</p>`;
+    }
     app.innerHTML = `<section class="entrenador">
       <h1>${esc(nombre)}</h1>
-      <p class="resumen">${tot.total} Pokémon capturados${tot.shiny ? ` · ${tot.shiny} shiny ✨` : ''}</p>
+      <p class="resumen">${tot.total} Pokémon capturados${tot.shiny ? ` · ${tot.shiny} shiny ✨` : ''}</p>${acomp}
       <div class="pestanas" role="tablist">${tabs.map(t => {
         const n = TABS[t].filter(p => cap[t].has(p.clave)).length, de = TABS[t].length;
         return `<button class="pestana ${t === 'shiny' ? 'shiny' : ''}" role="tab" data-t="${t}" aria-selected="${t === estado.tab}">
@@ -110,6 +117,7 @@
   function pintar(login, cap) {
     app.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === estado.filtro));
     const t = estado.tab, cel = CAT.celda, cols = CAT.columnas;
+    const ent = datos.e[login] || {}, niveles = ent.nv || {};
     const q = estado.texto.trim().toLowerCase();
     const lista = TABS[t].filter(p => {
       const tiene = cap[t].has(p.clave);
@@ -120,8 +128,9 @@
     const html = lista.map(p => {
       const tiene = cap[t].has(p.clave);
       const pos = `-${(p.idx % cols) * cel}px -${Math.floor(p.idx / cols) * cel}px`;
-      return `<div class="poke ${tiene ? 'tiene' : 'falta'}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}">
-        ${tiene ? '<span class="marca ok">●</span>' : ''}
+      const nv = tiene ? niveles[p.clave] : 0, esAcomp = tiene && ent.a !== undefined && String(ent.a) === String(p.clave);
+      return `<div class="poke ${tiene ? 'tiene' : 'falta'}${esAcomp ? ' acompanante' : ''}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}${nv ? ' · nivel ' + nv : ''}${esAcomp ? ' · acompañante' : ''}">
+        ${tiene ? (esAcomp ? '<span class="marca acomp">★</span>' : '<span class="marca ok">●</span>') : ''}${nv ? `<span class="nivel">Nv. ${nv}</span>` : ''}
         <div class="img" style="background-image:url(img/${p.hoja}.jpg);background-position:${pos}"></div>
         <div class="n">#${String(p.dex).padStart(4, '0')}</div><div class="nom">${esc(p.nombre)}</div></div>`;
     }).join('');
