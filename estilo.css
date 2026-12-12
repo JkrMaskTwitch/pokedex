@@ -111,3 +111,9 @@ code { background: var(--ficha); padding: 1px 6px; border-radius: 5px; }
   .pestana { min-width: 0; flex: 1 1 40%; }
   .filtros input { width: 100%; }
 }
+/* Niveles de los acompañantes (!acompañante en el chat) */
+.poke .nivel { position: absolute; top: 5px; left: 7px; font-size: 11px; font-weight: 700; color: var(--ok); }
+.poke .marca.acomp { color: #f5c542; }
+.poke.acompanante { border-color: #f5c542; }
+.acomp { margin: -4px 0 12px; color: var(--suave); }
+.acomp b { color: var(--texto); }
