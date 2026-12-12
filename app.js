@@ -18,15 +18,44 @@
   for (const c of CAT.cats) c.items.forEach((it, i) => { if (it[3] === 1) TABS.shiny.push({ clave: it[0], nombre: it[1], dex: it[2], hoja: c.id + '_shiny', idx: i, anim: it[5] }); });
   const tabs = ORDEN.filter(t => TABS[t] && TABS[t].length);
 
-  let datos = null, estado = { tab: 'normal', filtro: 'todos', texto: '' };
+  let datos = null, combates = [], estado = { tab: 'normal', filtro: 'todos', texto: '' };
 
-  function cargarCapturas() {
-    const s = document.createElement('script');
-    s.src = 'capturas.js?t=' + Date.now();   // evitar la caché: los datos cambian a menudo
-    s.onload = () => { datos = window.CAPTURAS || { e: {} }; iniciar(); };
-    s.onerror = () => { datos = { e: {} }; iniciar(); };
-    document.body.appendChild(s);
+  // Carga un .js de datos sin caché (los datos cambian a menudo)
+  function cargarJs(nombre) {
+    return new Promise(ok => {
+      const s = document.createElement('script');
+      s.src = nombre + '?t=' + Date.now();
+      s.onload = () => { s.remove(); ok(true); };
+      s.onerror = () => { s.remove(); ok(false); };
+      document.body.appendChild(s);
+    });
   }
+  async function cargarCombates() { await cargarJs('combates.js'); combates = Array.isArray(window.COMBATES) ? window.COMBATES : []; }
+  async function cargarCapturas() {
+    await Promise.all([cargarJs('capturas.js'), cargarCombates()]);
+    datos = window.CAPTURAS || { e: {} };
+    iniciar();
+  }
+
+  // Pokémon del catálogo por su clave (para la imagen)
+  function pokePorClave(clave) {
+    for (const t of tabs) { if (t === 'shiny') continue; const p = TABS[t].find(x => String(x.clave) === String(clave)); if (p) return p; }
+    return null;
+  }
+  function sprite(p, clase) {
+    if (!p) return `<div class="img ${clase || ''} vacio"></div>`;
+    const cel = CAT.celda, cols = CAT.columnas;
+    return `<div class="img ${clase || ''}" style="background-image:url(img/${p.hoja}.jpg);background-position:-${(p.idx % cols) * cel}px -${Math.floor(p.idx / cols) * cel}px"></div>`;
+  }
+  const fecha = s => { const f = new Date(s); return isNaN(f) ? '' : f.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }); };
+  const enlaceE = u => `<a href="?e=${encodeURIComponent(u)}" data-e="${esc(u)}">@${esc(u)}</a>`;
+  const barra = (v, max, clase) => `<span class="barra-vida ${clase || ''}"><i style="width:${max > 0 ? Math.max(0, Math.min(100, 100 * v / max)).toFixed(1) : 0}%"></i></span>`;
+  function enlacesInternos(raiz) {
+    raiz.querySelectorAll('a[data-e]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.tab = 'normal'; ir(a.dataset.e); }));
+    raiz.querySelectorAll('a[data-c]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?c=' + a.dataset.c); }));
+    raiz.querySelectorAll('a[data-combates]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?combates'); }));
+  }
+  function irA(q) { const u = new URL(location.href); u.search = q; history.pushState(null, '', u); ruta(); window.scrollTo(0, 0); }
 
   function capturasDe(login) {
     const e = datos.e[login]; const r = {};
@@ -47,15 +76,20 @@
       document.getElementById('actualizado').textContent = 'Actualizado: ' + f.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
     }
     window.addEventListener('popstate', ruta);
+    document.querySelectorAll('.cabecera a[data-combates]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?combates'); }));
     ruta();
   }
 
   function ruta() {
+    clearTimeout(esperaCombate); pararRepeticion();
     const p = new URLSearchParams(location.search);
+    document.querySelectorAll('.cabecera .nav a').forEach(a => a.removeAttribute('aria-current'));
+    if (p.has('c')) { marcarNav('combates'); verCombate(parseInt(p.get('c'), 10)); return; }
+    if (p.has('combates')) { marcarNav('combates'); listaCombates(); return; }
     const e = (p.get('e') || '').trim().replace(/^@/, '');
     const t = p.get('d');
     if (t && tabs.includes(t)) estado.tab = t;
-    if (e) { entrada.value = e; verEntrenador(e.toLowerCase()); } else { entrada.value = ''; portada(); }
+    if (e) { entrada.value = e; verEntrenador(e.toLowerCase()); } else { entrada.value = ''; marcarNav('entrenadores'); portada(); }
   }
   function ir(login, tab) {
     const u = new URL(location.href);
@@ -87,16 +121,31 @@
     const nombre = e.n || login;
     document.title = nombre + ' · Mask Pokédex';
     const cap = capturasDe(login), tot = contar(login);
-    // Acompañante (lo elige con !acompañante en el chat) y su nivel
+    // Acompañante (lo elige con !acompañante en el chat): nivel, experiencia y movimientos; y sus últimos combates
     let acomp = '';
     if (e.a) {
-      let p = null; for (const t of tabs) { p = TABS[t].find(x => String(x.clave) === String(e.a)); if (p) break; }
-      const nv = e.nv && e.nv[e.a];
-      if (p) acomp = `<p class="acomp">★ Acompañante: <b>${esc(p.nombre)}</b>${nv ? ` · nivel ${nv}` : ''}</p>`;
+      const p = pokePorClave(e.a), ac = e.ac || {}, nv = ac.nv || (e.nv && e.nv[e.a]) || 1;
+      if (p) {
+        const movs = (ac.m || [null, null, null, null]).map((m, i) => m
+          ? `<li><span class="pos">${i + 1}</span><b>${esc(m[0])}</b><small>${m[1] > 0 ? 'poder ' + m[1] : 'sin daño'}</small></li>`
+          : `<li class="libre"><span class="pos">${i + 1}</span>hueco libre</li>`).join('');
+        acomp = `<div class="ficha-acomp">
+          ${sprite(p, 'grande')}
+          <div class="datos">
+            <div class="titulo"><span class="etq">★ Acompañante</span><b>${esc(p.nombre)}</b></div>
+            <div class="nivel-xp"><span class="nv">Nivel ${nv}</span>
+              ${ac.meta ? `<span class="xp">Experiencia ${ac.xp || 0} / ${ac.meta}</span>${barra(ac.xp || 0, ac.meta, 'xp')}` : ''}</div>
+            <ol class="movs">${movs}</ol>
+            <p class="ayuda">En el chat: <code>!movimientos</code> · <code>!enseñar movimiento posición</code></p>
+          </div>
+        </div>`;
+      }
     }
+    const suyos = combates.filter(c => [c.a && c.a.u, c.b && c.b.u].map(x => String(x || '').toLowerCase()).includes(login)).slice(0, 5);
+    const listaSuyos = suyos.length ? `<div class="combates-entrenador"><h2>Últimos combates</h2>${filasCombates(suyos)}</div>` : '';
     app.innerHTML = `<section class="entrenador">
       <h1>${esc(nombre)}</h1>
-      <p class="resumen">${tot.total} Pokémon capturados${tot.shiny ? ` · ${tot.shiny} shiny ✨` : ''}</p>${acomp}
+      <p class="resumen">${tot.total} Pokémon capturados${tot.shiny ? ` · ${tot.shiny} shiny ✨` : ''}</p>${acomp}${listaSuyos}
       <div class="pestanas" role="tablist">${tabs.map(t => {
         const n = TABS[t].filter(p => cap[t].has(p.clave)).length, de = TABS[t].length;
         return `<button class="pestana ${t === 'shiny' ? 'shiny' : ''}" role="tab" data-t="${t}" aria-selected="${t === estado.tab}">
@@ -111,7 +160,99 @@
     app.querySelectorAll('.pestana').forEach(b => b.addEventListener('click', () => { estado.tab = b.dataset.t; ir(login, estado.tab); }));
     app.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { estado.filtro = b.dataset.f; pintar(login, cap); }));
     document.getElementById('filtroTexto').addEventListener('input', ev => { estado.texto = ev.target.value; pintar(login, cap); });
+    enlacesInternos(app);
     pintar(login, cap);
+  }
+
+  // ---- Combates ----------------------------------------------------------------
+  let esperaCombate = 0, repeticion = 0;
+  function marcarNav(n) { document.querySelectorAll('.cabecera .nav a').forEach(a => { if (a.dataset.nav === n) a.setAttribute('aria-current', 'page'); }); }
+  const nombreDe = l => l.f && l.f !== l.n ? l.f : l.n;   // forma final (megaevolucionado...) si se transformó
+  function filasCombates(lista) {
+    return `<ol class="lista-combates">${lista.map(c => {
+      const g = c.gana === 'b' ? c.b : c.a, p = c.gana === 'b' ? c.a : c.b;
+      return `<li><a href="?c=${c.id}" data-c="${c.id}">
+        <span class="num">#${c.id}</span>
+        <span class="lados">${sprite(pokePorClave(c.a.c), 'mini')}<b>${esc(c.a.n)}</b> <small>@${esc(c.a.u)}</small>
+          <span class="vs">vs</span>${sprite(pokePorClave(c.b.c), 'mini')}<b>${esc(c.b.n)}</b> <small>@${esc(c.b.u)}</small></span>
+        <span class="res">🏆 @${esc(g.u)}</span><span class="cuando">${esc(fecha(c.fecha))}</span></a></li>`;
+    }).join('')}</ol>`;
+  }
+  function listaCombates() {
+    document.title = 'Combates · Mask Pokédex';
+    app.innerHTML = `<section class="portada combates">
+      <h1>Combates Pokémon</h1>
+      <p>${combates.length ? 'Los últimos combates del directo. Toca uno para verlo turno a turno.' : 'Aún no hay combates. ¡Canjea «Combate Pokemon» en el directo y escribe el usuario de tu rival!'}</p>
+      ${combates.length ? filasCombates(combates) : ''}
+    </section>`;
+    enlacesInternos(app);
+  }
+  function verCombate(id, intentos) {
+    const c = combates.find(x => Number(x.id) === id);
+    if (!c) {
+      // Recién terminado: la web tarda alrededor de un minuto en publicarlo. Se vuelve a mirar sola.
+      intentos = intentos || 0;
+      document.title = 'Combate #' + id + ' · Mask Pokédex';
+      app.innerHTML = intentos < 24
+        ? `<p class="aviso">⚔️ El combate #${esc(id)} se está subiendo…<br>Esta página se actualizará sola en cuanto esté (suele tardar un minuto).</p>`
+        : `<p class="aviso">No encuentro el combate #${esc(id)}. <a href="?combates" data-combates>Ver todos los combates</a></p>`;
+      enlacesInternos(app);
+      if (intentos < 24) esperaCombate = setTimeout(async () => { await cargarCombates(); verCombate(id, intentos + 1); }, 10000);
+      return;
+    }
+    document.title = `${c.a.n} vs ${c.b.n} · Combate #${c.id} · Mask Pokédex`;
+    const t = c.t || [], ult = t.length ? t[t.length - 1] : null;
+    const hpA = ult ? ult[2] : c.a.max, hpB = ult ? ult[3] : c.b.max;
+    const gana = c.gana === 'b' ? c.b : c.a, pierde = c.gana === 'b' ? c.a : c.b;
+    const luchador = (l, x, hp) => `<div class="luchador ${c.gana === x ? 'ganador' : 'perdedor'}" data-x="${x}">
+      ${sprite(pokePorClave(l.c), 'grande')}
+      <div class="quien"><b class="nombre">${esc(nombreDe(l))}</b> <span class="nv">Nv. ${l.nv}</span></div>
+      <div class="entrenador-de">${enlaceE(l.u)}${l.e ? ` · <small>${esc(l.e)}</small>` : ''}</div>
+      <div class="vida">${barra(hp, l.max)}<span class="ps"><span class="hp">${hp}</span> / ${l.max} PS</span></div>
+      ${c.gana === x ? '<div class="corona">🏆 Ganador</div>' : ''}
+    </div>`;
+    app.innerHTML = `<section class="combate">
+      <p class="volver"><a href="?combates" data-combates>← Todos los combates</a></p>
+      <h1>Combate #${c.id}</h1>
+      <p class="resumen">${esc(fecha(c.fecha))} · ${t.length} ataques</p>
+      <div class="ring">${luchador(c.a, 'a', hpA)}<div class="vs">VS</div>${luchador(c.b, 'b', hpB)}</div>
+      <div class="resultado">
+        <p class="gana">🏆 Gana <b>${esc(nombreDe(gana))}</b> de ${enlaceE(gana.u)} contra ${esc(nombreDe(pierde))} de ${enlaceE(pierde.u)}${c.motivo === 'tiempo' ? ' <small>(el combate se alargó demasiado: gana quien conservaba más vida)</small>' : ''}</p>
+        ${c.premio ? `<p class="premio">🎁 ${esc(c.premio)}${c.sube ? ` ¡Sube al nivel ${c.nivel}!` : ''}</p>` : ''}
+        ${c.gana === 'a' ? `<p class="nota">@${esc(c.a.u)} recupera sus puntos del canal.</p>` : ''}
+      </div>
+      <div class="controles"><button id="repetir" type="button">▶ Ver paso a paso</button></div>
+      <ol class="turnos">${t.map((x, i) => `<li class="turno ${x[1] === 'b' ? 'b' : 'a'}" data-i="${i}">
+        <span class="n">${i + 1}</span><span class="txt">${esc(x[0])}</span>
+        <span class="ps">${esc(c.a.n)} ${x[2]} · ${esc(c.b.n)} ${x[3]}</span></li>`).join('')}</ol>
+    </section>`;
+    enlacesInternos(app);
+    document.getElementById('repetir').addEventListener('click', () => repetir(c));
+  }
+  function pintarVida(c, hpA, hpB) {
+    for (const [x, hp, max] of [['a', hpA, c.a.max], ['b', hpB, c.b.max]]) {
+      const el = app.querySelector(`.luchador[data-x="${x}"]`); if (!el) continue;
+      el.querySelector('.barra-vida i').style.width = (max > 0 ? Math.max(0, 100 * hp / max) : 0).toFixed(1) + '%';
+      el.querySelector('.hp').textContent = hp;
+    }
+  }
+  function pararRepeticion() { clearTimeout(repeticion); repeticion = 0; }
+  function repetir(c) {
+    pararRepeticion();
+    const filas = [...app.querySelectorAll('.turnos .turno')], t = c.t || [];
+    app.querySelector('.combate').classList.add('repitiendo');
+    filas.forEach(f => f.classList.remove('visto', 'actual'));
+    pintarVida(c, c.a.max, c.b.max);
+    let i = 0;
+    const paso = () => {
+      if (i > 0) filas[i - 1].classList.remove('actual');
+      if (i >= t.length) { app.querySelector('.combate').classList.remove('repitiendo'); return; }
+      filas[i].classList.add('visto', 'actual');
+      filas[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      pintarVida(c, t[i][2], t[i][3]);
+      i++; repeticion = setTimeout(paso, 1400);
+    };
+    paso();
   }
 
   function pintar(login, cap) {
