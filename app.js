@@ -119,10 +119,9 @@
     });
     const html = lista.map(p => {
       const tiene = cap[t].has(p.clave);
-      const sh = t !== 'shiny' && cap.shiny.has(p.clave);
       const pos = `-${(p.idx % cols) * cel}px -${Math.floor(p.idx / cols) * cel}px`;
       return `<div class="poke ${tiene ? 'tiene' : 'falta'}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}">
-        ${tiene ? '<span class="marca ok">●</span>' : ''}${sh ? '<span class="marca sh" title="También shiny">✨</span>' : ''}
+        ${tiene ? '<span class="marca ok">●</span>' : ''}
         <div class="img" style="background-image:url(img/${p.hoja}.jpg);background-position:${pos}"></div>
         <div class="n">#${String(p.dex).padStart(4, '0')}</div><div class="nom">${esc(p.nombre)}</div></div>`;
     }).join('');
