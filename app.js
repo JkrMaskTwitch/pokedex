@@ -18,7 +18,7 @@
   for (const c of CAT.cats) c.items.forEach((it, i) => { if (it[3] === 1) TABS.shiny.push({ clave: it[0], nombre: it[1], dex: it[2], hoja: c.id + '_shiny', idx: i, anim: it[5] }); });
   const tabs = ORDEN.filter(t => TABS[t] && TABS[t].length);
 
-  let datos = null, combates = [], estado = { tab: 'normal', filtro: 'todos', texto: '' };
+  let datos = null, combates = [], estado = { tab: 'normal', filtro: 'todos', medalla: '', texto: '' };
 
   // Carga un .js de datos sin caché (los datos cambian a menudo)
   function cargarJs(nombre) {
@@ -65,11 +65,29 @@
     for (const k in nv) { const i = MEDALLAS.findIndex(m => nv[k] >= m[0]); if (i >= 0) r[i]++; }
     return r;
   }
+  // Clase del borde de cada Pokémon según su medalla (med-bronce, med-plata, med-oro, med-diamante, med-maestria)
+  const claseMedalla = nv => { const m = medalla(nv); return m ? ' med-' + m[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') : ''; };
+  // Desplegables de la rejilla: qué mostrar (todos / capturados / me faltan) y, en la Pokédex de un entrenador, por medalla
+  function htmlFiltros(conMedallas, textos) {
+    const op = (v, t, actual) => `<option value="${v}"${v === actual ? ' selected' : ''}>${t}</option>`;
+    const mostrar = `<label class="desp"><span>Mostrar</span><select id="filtroMostrar">${op('todos', 'Todos', estado.filtro)}${op('tiene', textos[0], estado.filtro)}${op('falta', textos[1], estado.filtro)}</select></label>`;
+    const rangos = { 'Maestría': '100', 'Diamante': '75–99', 'Oro': '50–74', 'Plata': '25–49', 'Bronce': '10–24' };
+    const maestrias = conMedallas ? `<label class="desp"><span>Maestrías</span><select id="filtroMedalla">${op('', 'Todas', estado.medalla)}${op('con', 'Con alguna medalla', estado.medalla)}${
+      MEDALLAS.map(m => op(m[2], `${m[1]} ${m[2]} (nivel ${rangos[m[2]]})`, estado.medalla)).join('')}</select></label>` : '';
+    return `<div class="filtros">${mostrar}${maestrias}
+        <input id="filtroTexto" type="search" placeholder="Buscar por nombre o número" value="${esc(estado.texto)}"></div>`;
+  }
+  function escucharFiltros(repintar) {
+    document.getElementById('filtroMostrar').addEventListener('change', ev => { estado.filtro = ev.target.value; repintar(); });
+    const med = document.getElementById('filtroMedalla');
+    if (med) med.addEventListener('change', ev => { estado.medalla = ev.target.value; if (estado.medalla) estado.filtro = 'todos'; document.getElementById('filtroMostrar').value = estado.filtro; repintar(); });
+    document.getElementById('filtroTexto').addEventListener('input', ev => { estado.texto = ev.target.value; repintar(); });
+  }
   const htmlMedallero = r => `<span class="medallero">${MEDALLAS.map((m, i) => r[i] ? `<span title="${r[i]} con medalla de ${m[2]}">${m[1]} ${r[i]}</span>` : '').join('')}</span>`;
   function enlacesInternos(raiz) {
     raiz.querySelectorAll('a[data-e]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.tab = 'normal'; ir(a.dataset.e); }));
     raiz.querySelectorAll('a[data-c]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?c=' + a.dataset.c); }));
-    raiz.querySelectorAll('a[data-dir]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.texto = ''; estado.filtro = 'todos'; irA('?pokedex=directo'); }));
+    raiz.querySelectorAll('a[data-dir]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.texto = ''; estado.filtro = 'todos'; estado.medalla = ''; irA('?pokedex=directo'); }));
     raiz.querySelectorAll('a[data-mia]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?pokedex'); }));
     raiz.querySelectorAll('a[data-combates]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?combates'); }));
   }
@@ -97,7 +115,7 @@
       document.getElementById('actualizado').textContent = 'Actualizado: ' + f.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
     }
     window.addEventListener('popstate', ruta);
-    document.querySelectorAll('.cabecera .nav a').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.texto = ''; estado.filtro = 'todos'; irA(new URL(a.href).search); }));
+    document.querySelectorAll('.cabecera .nav a').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.texto = ''; estado.filtro = 'todos'; estado.medalla = ''; irA(new URL(a.href).search); }));
     const e0 = (new URLSearchParams(location.search).get('e') || '').trim().replace(/^@/, '').toLowerCase();
     if (e0 && datos.e[e0]) recordar(e0);
     ruta();
@@ -178,15 +196,11 @@
         return `<button class="pestana ${t === 'shiny' ? 'shiny' : ''}" role="tab" data-t="${t}" aria-selected="${t === estado.tab}">
           ${NOMBRES[t]}<span class="cuenta">${n} / ${de}</span><span class="barra"><i style="width:${(100 * n / de).toFixed(1)}%"></i></span></button>`;
       }).join('')}</div>
-      <div class="filtros">
-        <button class="chip" data-f="todos">Todos</button><button class="chip" data-f="tiene">Ya capturados</button><button class="chip" data-f="falta">Nadie lo tiene</button>
-        <input id="filtroTexto" type="search" placeholder="Buscar por nombre o número" value="${esc(estado.texto)}">
-      </div>
+      ${htmlFiltros(false, ['Ya capturados', 'Nadie lo tiene'])}
       <div class="rejilla" id="rejilla"></div>
     </section>`;
     app.querySelectorAll('.pestana').forEach(b => b.addEventListener('click', () => irA('?pokedex=directo' + (b.dataset.t !== 'normal' ? '&d=' + b.dataset.t : ''), true)));
-    app.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { estado.filtro = b.dataset.f; pintar(null, cap, veces); }));
-    document.getElementById('filtroTexto').addEventListener('input', ev => { estado.texto = ev.target.value; pintar(null, cap, veces); });
+    escucharFiltros(() => pintar(null, cap, veces));
     enlacesInternos(app);
     pintar(null, cap, veces);
   }
@@ -236,7 +250,19 @@
         const movs = (ac.m || [null, null, null, null]).map((m, i) => m
           ? `<li><span class="pos">${i + 1}</span><b>${esc(m[0])}</b><small>${m[1] > 0 ? 'poder ' + m[1] : 'sin daño'}</small></li>`
           : `<li class="libre"><span class="pos">${i + 1}</span>hueco libre</li>`).join('');
-        acomp = `<div class="ficha-acomp" id="acompanante">
+        // Todos los movimientos que aprende subiendo de nivel (ac.ap = [[nivel, nombre, poder], ...], de 7_subir_web.ps1)
+        const enUso = new Set((ac.m || []).filter(Boolean).map(m => m[0]));
+        const aprende = (ac.ap || []).map(([lv, nom, pod]) => {
+          const est = enUso.has(nom) ? ['usa', '✔ Lo usa'] : lv <= nv ? ['sabe', 'Aprendido'] : ['bloq', '🔒 Nivel ' + lv];
+          return `<li class="${est[0]}"><span class="lv">Nv. ${lv}</span><b>${esc(nom)}</b><small>${pod > 0 ? 'poder ' + pod : 'sin daño'}</small><span class="est">${est[1]}</span></li>`;
+        }).join('');
+        const nSabe = (ac.ap || []).filter(x => x[0] <= nv).length;
+        const listaAprende = aprende ? `<div class="aprende">
+            <h3>Movimientos que aprende <small>${nSabe} de ${(ac.ap || []).length} aprendidos</small></h3>
+            <ul>${aprende}</ul>
+            <p class="ayuda">Los «Aprendido» se los puedes poner con <code>!enseñar movimiento posición</code> en el chat (p. ej. <code>!enseñar ${esc(((ac.ap || []).find(x => x[0] <= nv && !enUso.has(x[1])) || (ac.ap || [])[0])[1])} 1</code>).</p>
+          </div>` : '';
+        acomp = `<div class="ficha-acomp${aprende ? ' con-aprende' : ''}" id="acompanante">
           ${esS ? sprite(p, 'grande') : spriteAnim(p)}
           <div class="datos">
             <div class="titulo"><span class="etq">★ Acompañante</span><b>${esc(p.nombre)}${esS ? ' ✨' : ''}</b></div>
@@ -247,6 +273,7 @@
             <ol class="movs">${movs}</ol>
             <p class="ayuda">En el chat: <code>!movimientos</code> · <code>!enseñar movimiento posición</code></p>
           </div>
+          ${listaAprende}
         </div>`;
       }
     }
@@ -261,15 +288,11 @@
         return `<button class="pestana ${t === 'shiny' ? 'shiny' : ''}" role="tab" data-t="${t}" aria-selected="${t === estado.tab}">
           ${NOMBRES[t]}<span class="cuenta">${n} / ${de}</span><span class="barra"><i style="width:${(100 * n / de).toFixed(1)}%"></i></span></button>`;
       }).join('')}</div>
-      <div class="filtros">
-        <button class="chip" data-f="todos">Todos</button><button class="chip" data-f="tiene">Capturados</button><button class="chip" data-f="falta">Me faltan</button>
-        <input id="filtroTexto" type="search" placeholder="Buscar por nombre o número" value="${esc(estado.texto)}">
-      </div>
+      ${htmlFiltros(true, ['Capturados', 'Me faltan'])}
       <div class="rejilla" id="rejilla"></div>
     </section>`;
     app.querySelectorAll('.pestana').forEach(b => b.addEventListener('click', () => { estado.tab = b.dataset.t; ir(login, estado.tab); }));
-    app.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { estado.filtro = b.dataset.f; pintar(login, cap); }));
-    document.getElementById('filtroTexto').addEventListener('input', ev => { estado.texto = ev.target.value; pintar(login, cap); });
+    escucharFiltros(() => pintar(login, cap));
     enlacesInternos(app);
     pintar(login, cap);
     // !acompañante / !movimientos enlazan a ...?e=usuario#acompanante: ir directo a la ficha
@@ -392,7 +415,7 @@
 
   // login = entrenador; sin login (Pokédex general) "veces" dice cuántos entrenadores tienen cada uno
   function pintar(login, cap, veces) {
-    app.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === estado.filtro));
+
     const t = estado.tab, cel = CAT.celda, cols = CAT.columnas;
     if (!login && veces) {
       const q0 = estado.texto.trim().toLowerCase();
@@ -417,6 +440,10 @@
       const tiene = cap[t].has(p.clave);
       if (estado.filtro === 'tiene' && !tiene) return false;
       if (estado.filtro === 'falta' && tiene) return false;
+      if (estado.medalla) {
+        const m = tiene ? medalla(niveles[t === 'shiny' ? 's_' + p.clave : String(p.clave)] || 0) : null;
+        if (!m || (estado.medalla !== 'con' && m[2] !== estado.medalla)) return false;
+      }
       return !q || p.nombre.toLowerCase().includes(q) || String(p.dex) === q.replace(/^#/, '');
     });
     const html = lista.map(p => {
@@ -425,12 +452,12 @@
       // En la pestaña Shiny, el nivel es el del shiny (s_<clave>), que sube aparte del normal
       const idNv = t === 'shiny' ? 's_' + p.clave : String(p.clave);
       const nv = tiene ? niveles[idNv] : 0, esAcomp = tiene && ent.a !== undefined && String(ent.ai || ent.a) === idNv;
-      return `<div class="poke ${tiene ? 'tiene' : 'falta'}${esAcomp ? ' acompanante' : ''}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}${nv ? ' · nivel ' + nv : ''}${medalla(nv) ? ' · medalla de ' + medalla(nv)[2] : ''}${esAcomp ? ' · acompañante' : ''}">
+      return `<div class="poke ${tiene ? 'tiene' : 'falta'}${claseMedalla(nv)}${esAcomp ? ' acompanante' : ''}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}${nv ? ' · nivel ' + nv : ''}${medalla(nv) ? ' · medalla de ' + medalla(nv)[2] : ''}${esAcomp ? ' · acompañante' : ''}">
         ${tiene ? (esAcomp ? '<span class="marca acomp">★</span>' : '<span class="marca ok">●</span>') : ''}${nv ? `<span class="nivel">${medalla(nv) ? medalla(nv)[1] + ' ' : ''}Nv. ${nv}</span>` : ''}
         <div class="img" style="background-image:url(img/${p.hoja}.jpg);background-position:${pos}"></div>
         <div class="n">#${String(p.dex).padStart(4, '0')}</div><div class="nom">${esc(p.nombre)}</div></div>`;
     }).join('');
-    document.getElementById('rejilla').innerHTML = html || '<p class="aviso">Nada que mostrar con este filtro.</p>';
+    document.getElementById('rejilla').innerHTML = html || `<p class="aviso">${estado.medalla ? 'Todavía no tienes ningún Pokémon con esa medalla en esta pestaña. ¡Sube a tu acompañante de nivel hablando en el chat!' : 'Nada que mostrar con este filtro.'}</p>`;
   }
 
   // ---- Animación: al pasar el ratón (o al tocar en el móvil) se cambia la miniatura por la animación ----
