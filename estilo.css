@@ -261,3 +261,12 @@ code { background: var(--ficha); padding: 1px 6px; border-radius: 5px; }
   .fijo-combate .resultado p { margin: 2px 0; }
   .fijo-combate .controles button { padding: 6px 12px; font-size: 13px; }
 }
+
+/* Medallas (🥉 10 · 🥈 25 · 🥇 50 · 💎 75 · 🏆 100) */
+.portada-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+.portada-cols h2 { font-size: 18px; margin: 6px 0 10px; }
+.portada-cols .ayuda { color: var(--suave); font-size: 13px; margin: -4px 0 10px; }
+.medallero { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; font-variant-numeric: tabular-nums; }
+.ranking .medallero { font-size: 14px; justify-content: flex-end; }
+.ficha-acomp .proxima { margin: -4px 0 10px; color: var(--suave); font-size: 13px; }
+@media (max-width: 900px) { .portada-cols { grid-template-columns: 1fr; } .portada-cols > div:nth-child(2) { order: -1; } }
