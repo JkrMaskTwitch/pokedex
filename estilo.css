@@ -326,11 +326,11 @@ code { background: var(--ficha); padding: 1px 6px; border-radius: 5px; }
 .caja-turnos > h2 small { color: var(--suave); font-weight: 500; }
 .caja-turnos .turnos { padding: 10px; overflow-y: auto; max-height: 320px; overscroll-behavior: contain; scrollbar-color: #4a4f6a transparent; }
 .caja-turnos .turno { scroll-margin: 6px; }
-/* Al transformarse (Mega, Gigamax, Dominante) o volver a la forma normal: destello */
-.luchador .spr { display: flex; justify-content: center; }
-.luchador.cambio .spr { animation: transformar .9s ease-out; }
-@keyframes transformar { 0% { filter: brightness(3) drop-shadow(0 0 18px #fff); transform: scale(1.12); } 100% { filter: none; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .luchador.cambio .spr { animation: none; } }
+/* Al transformarse (Mega, Gigamax, Dominante) o volver a la forma normal: se encoge hasta 0 (0,18 s) y la nueva forma
+   crece desde 0 hasta su tamaño (0,22 s, con un pequeño rebote) */
+.luchador .spr { display: flex; justify-content: center; transform-origin: 50% 60%; transition: transform .22s cubic-bezier(.2, .9, .3, 1.25); }
+.luchador .spr.encoger { transform: scale(0); transition: transform .18s ease-in; }
+@media (prefers-reduced-motion: reduce) { .luchador .spr, .luchador .spr.encoger { transition: none; } }
 /* Pantalla del combate compacta, para que quepa sin mover la página (sin pie; título y fecha en una línea) */
 body:has(.combate) .pie { display: none; }
 .combate .volver { margin: 0 0 4px; font-size: 13px; }
