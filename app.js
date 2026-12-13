@@ -55,7 +55,10 @@
     raiz.querySelectorAll('a[data-c]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?c=' + a.dataset.c); }));
     raiz.querySelectorAll('a[data-combates]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?combates'); }));
   }
-  function irA(q) { const u = new URL(location.href); u.search = q; history.pushState(null, '', u); ruta(); window.scrollTo(0, 0); }
+  function irA(q, sinSubir) { const u = new URL(location.href); u.search = q; u.hash = ''; history.pushState(null, '', u); ruta(); if (!sinSubir) window.scrollTo(0, 0); }
+  // Quién es el que mira: se recuerda al buscar su nombre o al entrar desde el enlace del chat
+  const recordado = () => { try { return localStorage.getItem('pkx_yo') || ''; } catch (e) { return ''; } };
+  const recordar = l => { try { if (l) localStorage.setItem('pkx_yo', l); } catch (e) { } };
 
   function capturasDe(login) {
     const e = datos.e[login]; const r = {};
@@ -76,7 +79,9 @@
       document.getElementById('actualizado').textContent = 'Actualizado: ' + f.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
     }
     window.addEventListener('popstate', ruta);
-    document.querySelectorAll('.cabecera a[data-combates]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?combates'); }));
+    document.querySelectorAll('.cabecera .nav a').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.texto = ''; estado.filtro = 'todos'; irA(new URL(a.href).search); }));
+    const e0 = (new URLSearchParams(location.search).get('e') || '').trim().replace(/^@/, '').toLowerCase();
+    if (e0 && datos.e[e0]) recordar(e0);
     ruta();
   }
 
@@ -88,13 +93,52 @@
     if (p.has('combates')) { marcarNav('combates'); listaCombates(); return; }
     const e = (p.get('e') || '').trim().replace(/^@/, '');
     const t = p.get('d');
-    if (t && tabs.includes(t)) estado.tab = t;
-    if (e) { entrada.value = e; verEntrenador(e.toLowerCase()); } else { entrada.value = ''; marcarNav('entrenadores'); portada(); }
+    estado.tab = t && tabs.includes(t) ? t : 'normal';
+    if (p.has('pokedex')) { entrada.value = ''; marcarNav('pokedex'); verPokedex(); return; }
+    if (e) { entrada.value = e; marcarNav(e.toLowerCase() === recordado() ? 'pokedex' : 'entrenadores'); verEntrenador(e.toLowerCase()); }
+    else { entrada.value = ''; marcarNav('entrenadores'); portada(); }
   }
   function ir(login, tab) {
     const u = new URL(location.href);
     u.search = login ? '?e=' + encodeURIComponent(login) + (tab && tab !== 'normal' ? '&d=' + tab : '') : '';
+    u.hash = '';
     history.pushState(null, '', u); ruta();
+  }
+
+  // ---- Pokédex general: todos los Pokémon que se pueden capturar, por pestañas ----
+  function verPokedex() {
+    document.title = 'Pokédex · Mask Pokédex';
+    // Cuántos entrenadores tiene cada Pokémon
+    const veces = {}, cap = {};
+    for (const t of tabs) veces[t] = new Map();
+    for (const k of Object.keys(datos.e)) {
+      const c = (datos.e[k] && datos.e[k].c) || {};
+      for (const t of tabs) for (const x of new Set((c[t] || []).map(String))) veces[t].set(x, (veces[t].get(x) || 0) + 1);
+    }
+    for (const t of tabs) cap[t] = new Set(veces[t].keys());
+    const yo = recordado(), mio = yo && datos.e[yo];
+    app.innerHTML = `<section class="entrenador pokedex-general">
+      <h1>Pokédex</h1>
+      <p class="resumen">Todos los Pokémon que se pueden capturar en el directo. En color, los que ya ha capturado algún entrenador.</p>
+      <p class="mi-pokedex">${mio
+        ? `<a class="boton" href="?e=${encodeURIComponent(yo)}" data-e="${esc(yo)}">📘 Ver mi Pokédex (@${esc(mio.n || yo)})</a>`
+        : '¿Quieres ver la tuya? Escribe tu nombre de Twitch arriba y pulsa «Ver Pokédex».'}</p>
+      <div class="pestanas" role="tablist">${tabs.map(t => {
+        const n = TABS[t].filter(p => cap[t].has(p.clave)).length, de = TABS[t].length;
+        return `<button class="pestana ${t === 'shiny' ? 'shiny' : ''}" role="tab" data-t="${t}" aria-selected="${t === estado.tab}">
+          ${NOMBRES[t]}<span class="cuenta">${n} / ${de}</span><span class="barra"><i style="width:${(100 * n / de).toFixed(1)}%"></i></span></button>`;
+      }).join('')}</div>
+      <div class="filtros">
+        <button class="chip" data-f="todos">Todos</button><button class="chip" data-f="tiene">Ya capturados</button><button class="chip" data-f="falta">Nadie lo tiene</button>
+        <input id="filtroTexto" type="search" placeholder="Buscar por nombre o número" value="${esc(estado.texto)}">
+      </div>
+      <div class="rejilla" id="rejilla"></div>
+    </section>`;
+    app.querySelectorAll('.pestana').forEach(b => b.addEventListener('click', () => irA('?pokedex' + (b.dataset.t !== 'normal' ? '&d=' + b.dataset.t : ''), true)));
+    app.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { estado.filtro = b.dataset.f; pintar(null, cap, veces); }));
+    document.getElementById('filtroTexto').addEventListener('input', ev => { estado.texto = ev.target.value; pintar(null, cap, veces); });
+    enlacesInternos(app);
+    pintar(null, cap, veces);
   }
 
   function portada() {
@@ -257,9 +301,27 @@
     paso();
   }
 
-  function pintar(login, cap) {
+  // login = entrenador; sin login (Pokédex general) "veces" dice cuántos entrenadores tienen cada uno
+  function pintar(login, cap, veces) {
     app.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === estado.filtro));
     const t = estado.tab, cel = CAT.celda, cols = CAT.columnas;
+    if (!login && veces) {
+      const q0 = estado.texto.trim().toLowerCase();
+      const html0 = TABS[t].filter(p => {
+        const tiene = cap[t].has(p.clave);
+        if (estado.filtro === 'tiene' && !tiene) return false;
+        if (estado.filtro === 'falta' && tiene) return false;
+        return !q0 || p.nombre.toLowerCase().includes(q0) || String(p.dex) === q0.replace(/^#/, '');
+      }).map(p => {
+        const n = veces[t].get(String(p.clave)) || 0;
+        return `<div class="poke ${n ? 'tiene' : 'falta'}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)} · ${n ? 'lo tiene' + (n === 1 ? ' 1 entrenador' : 'n ' + n + ' entrenadores') : 'nadie lo tiene todavía'}">
+          ${n ? `<span class="nivel veces">👤 ${n}</span>` : ''}
+          <div class="img" style="background-image:url(img/${p.hoja}.jpg);background-position:-${(p.idx % cols) * cel}px -${Math.floor(p.idx / cols) * cel}px"></div>
+          <div class="n">#${String(p.dex).padStart(4, '0')}</div><div class="nom">${esc(p.nombre)}</div></div>`;
+      }).join('');
+      document.getElementById('rejilla').innerHTML = html0 || '<p class="aviso">Nada que mostrar con este filtro.</p>';
+      return;
+    }
     const ent = datos.e[login] || {}, niveles = ent.nv || {};
     const q = estado.texto.trim().toLowerCase();
     const lista = TABS[t].filter(p => {
@@ -324,6 +386,7 @@
     const v = entrada.value.trim().replace(/^@/, '');
     if (!v) return;
     const k = Object.keys(datos.e).find(x => x === v.toLowerCase() || (datos.e[x].n || '').toLowerCase() === v.toLowerCase()) || v.toLowerCase();
+    if (datos.e[k]) recordar(k);
     estado.tab = 'normal'; ir(k);
   });
 
