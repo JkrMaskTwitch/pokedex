@@ -280,8 +280,8 @@
           <div class="datos">
             <div class="titulo"><span class="etq">★ Acompañante</span><b>${esc(p.nombre)}${esS ? ' ✨' : ''}</b></div>
             <div class="nivel-xp"><span class="nv">${medalla(nv) ? `<span title="Medalla de ${medalla(nv)[2]}">${medalla(nv)[1]}</span> ` : ''}Nivel ${nv}</span>
-              ${ac.meta && nv < 100 ? `<span class="xp">Experiencia: ${ac.xp || 0} de ${ac.meta}</span>${barra(ac.xp || 0, ac.meta, 'xp')}` : ''}</div>
-            ${nv < 100 ? '<p class="nota-xp">⏱ Gana <b>1 de experiencia por cada minuto</b> que hables en el chat. Escribir más veces en el mismo minuto no suma más: ¡no hace falta spamear!</p>' : ''}
+              ${ac.meta && nv < 100 ? `<span class="xp">Experiencia: ${10 * (ac.xp || 0)} de ${10 * ac.meta}</span>${barra(ac.xp || 0, ac.meta, 'xp')}` : ''}</div>
+            ${nv < 100 ? '<p class="nota-xp">⏱ Gana <b>10 de experiencia por cada minuto</b> que hables en el chat. Escribir más veces en el mismo minuto no suma más: ¡no hace falta spamear!</p>' : ''}
             <p class="proxima">${nv >= 100 ? '🏆 ¡Maestría! Ha llegado al nivel máximo.'
               : `Próxima medalla: ${siguienteMedalla(nv)[1]} ${siguienteMedalla(nv)[2]} en el nivel ${siguienteMedalla(nv)[0]}${siguienteMedalla(nv)[0] === 100 ? ' (Maestría: ¡premio para tu Pokédex!)' : ''}`}</p>
             <ol class="movs">${movs}</ol>
@@ -403,7 +403,8 @@
       </div>
       <div class="caja-turnos" id="cajaTurnos">
         <h2>⚔️ Turno a turno <small>(${t.length} ataques)</small></h2>
-        <ol class="turnos">${t.map((x, i) => `<li class="turno ${x[1] === 'b' ? 'b' : 'a'}" data-i="${i}">
+        <ol class="turnos"><li class="turno inicio"><span class="n">0</span><span class="txt">⚔️ ¡Empieza el combate! ${esc(nombreForma(c.a, formaEn(c, 'a', -1)))} de @${esc(c.a.u)} contra ${esc(nombreForma(c.b, formaEn(c, 'b', -1)))} de @${esc(c.b.u)}</span>
+          <span class="ps">${esc(c.a.n)} ${c.a.max} · ${esc(c.b.n)} ${c.b.max}</span></li>${t.map((x, i) => `<li class="turno ${x[1] === 'b' ? 'b' : 'a'}" data-i="${i}">
           <span class="n">${i + 1}</span><span class="txt">${esc(x[0])}</span>
           <span class="ps">${esc(c.a.n)} ${x[2]} · ${esc(c.b.n)} ${x[3]}</span></li>`).join('')}</ol>
       </div>
@@ -456,16 +457,17 @@
   window.addEventListener('resize', altoCabecera);
   function repetir(c) {
     pararRepeticion();
-    const filas = [...app.querySelectorAll('.turnos .turno')], t = c.t || [];
+    const filas = [...app.querySelectorAll('.turnos .turno:not(.inicio)')], t = c.t || [], inicio = app.querySelector('.turnos .turno.inicio');
     app.querySelector('.combate').classList.add('repitiendo');
     filas.forEach(f => f.classList.remove('visto', 'actual'));
+    if (inicio) inicio.classList.add('visto', 'actual');
     app.querySelectorAll('.luchador').forEach(el => el.classList.remove('ko'));
     pintarVida(c, c.a.max, c.b.max);
     pintarForma(c, -1);
     const caja = app.querySelector('.caja-turnos .turnos'); if (caja) caja.scrollTop = 0;
     let i = 0;
     const paso = () => {
-      if (i > 0) filas[i - 1].classList.remove('actual');
+      if (i > 0) filas[i - 1].classList.remove('actual'); else if (inicio) inicio.classList.remove('actual');
       if (i >= t.length) { finRepeticion(); return; }
       filas[i].classList.add('visto', 'actual');
       filas[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -474,7 +476,8 @@
       app.querySelectorAll('.luchador').forEach(el => el.classList.toggle('ko', Number(el.dataset.x === 'b' ? t[i][3] : t[i][2]) <= 0));
       i++; repeticion = setTimeout(paso, 600);
     };
-    paso();
+    // Paso previo: los dos Pokémon con toda su vida antes del primer ataque
+    repeticion = setTimeout(paso, 1200);
   }
 
   // login = entrenador; sin login (Pokédex general) "veces" dice cuántos entrenadores tienen cada uno
