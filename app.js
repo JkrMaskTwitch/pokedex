@@ -280,7 +280,7 @@
           <div class="datos">
             <div class="titulo"><span class="etq">★ Acompañante</span><b>${esc(p.nombre)}${esS ? ' ✨' : ''}</b></div>
             <div class="nivel-xp"><span class="nv">${medalla(nv) ? `<span title="Medalla de ${medalla(nv)[2]}">${medalla(nv)[1]}</span> ` : ''}Nivel ${nv}</span>
-              ${ac.meta && nv < 100 ? `<span class="xp">Experiencia: ${ac.xp || 0} de ${ac.meta} min</span>${barra(ac.xp || 0, ac.meta, 'xp')}` : ''}</div>
+              ${ac.meta && nv < 100 ? `<span class="xp">Experiencia: ${ac.xp || 0} de ${ac.meta}</span>${barra(ac.xp || 0, ac.meta, 'xp')}` : ''}</div>
             ${nv < 100 ? '<p class="nota-xp">⏱ Gana <b>1 de experiencia por cada minuto</b> que hables en el chat. Escribir más veces en el mismo minuto no suma más: ¡no hace falta spamear!</p>' : ''}
             <p class="proxima">${nv >= 100 ? '🏆 ¡Maestría! Ha llegado al nivel máximo.'
               : `Próxima medalla: ${siguienteMedalla(nv)[1]} ${siguienteMedalla(nv)[2]} en el nivel ${siguienteMedalla(nv)[0]}${siguienteMedalla(nv)[0] === 100 ? ' (Maestría: ¡premio para tu Pokédex!)' : ''}`}</p>
