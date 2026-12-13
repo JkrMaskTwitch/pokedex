@@ -53,6 +53,8 @@
   function enlacesInternos(raiz) {
     raiz.querySelectorAll('a[data-e]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.tab = 'normal'; ir(a.dataset.e); }));
     raiz.querySelectorAll('a[data-c]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?c=' + a.dataset.c); }));
+    raiz.querySelectorAll('a[data-dir]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.texto = ''; estado.filtro = 'todos'; irA('?pokedex=directo'); }));
+    raiz.querySelectorAll('a[data-mia]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?pokedex'); }));
     raiz.querySelectorAll('a[data-combates]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?combates'); }));
   }
   function irA(q, sinSubir) { const u = new URL(location.href); u.search = q; u.hash = ''; history.pushState(null, '', u); ruta(); if (!sinSubir) window.scrollTo(0, 0); }
@@ -94,7 +96,14 @@
     const e = (p.get('e') || '').trim().replace(/^@/, '');
     const t = p.get('d');
     estado.tab = t && tabs.includes(t) ? t : 'normal';
-    if (p.has('pokedex')) { entrada.value = ''; marcarNav('pokedex'); verPokedex(); return; }
+    if (p.has('pokedex')) {
+      // Pestaña Pokédex: primero la del propio entrenador; la del directo es para investigar
+      marcarNav('pokedex');
+      if (p.get('pokedex') === 'directo') { entrada.value = ''; verPokedex(); return; }
+      const yo = recordado();
+      if (yo && datos.e[yo]) { const u = new URL(location.href); u.search = '?e=' + encodeURIComponent(yo); history.replaceState(null, '', u); entrada.value = yo; verEntrenador(yo); return; }
+      entrada.value = ''; pedirNombre(); return;
+    }
     if (e) { entrada.value = e; marcarNav(e.toLowerCase() === recordado() ? 'pokedex' : 'entrenadores'); verEntrenador(e.toLowerCase()); }
     else { entrada.value = ''; marcarNav('entrenadores'); portada(); }
   }
@@ -105,7 +114,35 @@
     history.pushState(null, '', u); ruta();
   }
 
-  // ---- Pokédex general: todos los Pokémon que se pueden capturar, por pestañas ----
+  // Selector de arriba: la Pokédex del entrenador (primero) o la del directo
+  function selectorDex(login, directo) {
+    const yo = recordado(), quien = login || (yo && datos.e[yo] ? yo : '');
+    const nom = quien ? (datos.e[quien] && datos.e[quien].n) || quien : '';
+    const act = b => b ? ' aria-current="page"' : '';
+    return `<div class="selector-dex">
+      ${quien ? `<a href="?e=${encodeURIComponent(quien)}" data-e="${esc(quien)}"${act(!directo)}>📘 ${quien === yo ? 'Mi Pokédex' : 'Pokédex'} <small>@${esc(nom)}</small></a>`
+        : `<a href="?pokedex" data-mia${act(!directo)}>📘 Mi Pokédex</a>`}
+      <a href="?pokedex=directo" data-dir${act(directo)}>🌐 Pokédex del directo</a>
+    </div>`;
+  }
+  // Pestaña Pokédex sin saber quién eres: pide el nombre
+  function pedirNombre() {
+    document.title = 'Mi Pokédex · Mask Pokédex';
+    app.innerHTML = `<section class="portada pide-nombre">
+      ${selectorDex()}
+      <h1>Tu Pokédex</h1>
+      <p>Escribe tu nombre de Twitch para ver los Pokémon que has capturado, tu acompañante y sus niveles.</p>
+      <form id="formNombre" class="buscador grande" autocomplete="off">
+        <input id="entradaNombre" type="search" placeholder="Tu nombre de Twitch" aria-label="Nombre de Twitch" list="listaEntrenadores">
+        <button type="submit">Ver mi Pokédex</button>
+      </form>
+    </section>`;
+    enlacesInternos(app);
+    document.getElementById('formNombre').addEventListener('submit', ev => { ev.preventDefault(); entrada.value = document.getElementById('entradaNombre').value; buscar(); });
+    document.getElementById('entradaNombre').focus();
+  }
+
+  // ---- Pokédex del directo: todos los Pokémon que se pueden capturar, por pestañas ----
   function verPokedex() {
     document.title = 'Pokédex · Mask Pokédex';
     // Cuántos entrenadores tiene cada Pokémon
@@ -116,13 +153,10 @@
       for (const t of tabs) for (const x of new Set((c[t] || []).map(String))) veces[t].set(x, (veces[t].get(x) || 0) + 1);
     }
     for (const t of tabs) cap[t] = new Set(veces[t].keys());
-    const yo = recordado(), mio = yo && datos.e[yo];
     app.innerHTML = `<section class="entrenador pokedex-general">
-      <h1>Pokédex</h1>
-      <p class="resumen">Todos los Pokémon que se pueden capturar en el directo. En color, los que ya ha capturado algún entrenador.</p>
-      <p class="mi-pokedex">${mio
-        ? `<a class="boton" href="?e=${encodeURIComponent(yo)}" data-e="${esc(yo)}">📘 Ver mi Pokédex (@${esc(mio.n || yo)})</a>`
-        : '¿Quieres ver la tuya? Escribe tu nombre de Twitch arriba y pulsa «Ver Pokédex».'}</p>
+      ${selectorDex(null, true)}
+      <h1>Pokédex del directo</h1>
+      <p class="resumen">Todos los Pokémon que se pueden capturar en el directo. En color, los que ya ha capturado algún entrenador (el número dice cuántos lo tienen).</p>
       <div class="pestanas" role="tablist">${tabs.map(t => {
         const n = TABS[t].filter(p => cap[t].has(p.clave)).length, de = TABS[t].length;
         return `<button class="pestana ${t === 'shiny' ? 'shiny' : ''}" role="tab" data-t="${t}" aria-selected="${t === estado.tab}">
@@ -134,7 +168,7 @@
       </div>
       <div class="rejilla" id="rejilla"></div>
     </section>`;
-    app.querySelectorAll('.pestana').forEach(b => b.addEventListener('click', () => irA('?pokedex' + (b.dataset.t !== 'normal' ? '&d=' + b.dataset.t : ''), true)));
+    app.querySelectorAll('.pestana').forEach(b => b.addEventListener('click', () => irA('?pokedex=directo' + (b.dataset.t !== 'normal' ? '&d=' + b.dataset.t : ''), true)));
     app.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { estado.filtro = b.dataset.f; pintar(null, cap, veces); }));
     document.getElementById('filtroTexto').addEventListener('input', ev => { estado.texto = ev.target.value; pintar(null, cap, veces); });
     enlacesInternos(app);
@@ -188,6 +222,7 @@
     const suyos = combates.filter(c => [c.a && c.a.u, c.b && c.b.u].map(x => String(x || '').toLowerCase()).includes(login)).slice(0, 5);
     const listaSuyos = suyos.length ? `<div class="combates-entrenador"><h2>Últimos combates</h2>${filasCombates(suyos)}</div>` : '';
     app.innerHTML = `<section class="entrenador">
+      ${selectorDex(login)}
       <h1>${esc(nombre)}</h1>
       <p class="resumen">${tot.total} Pokémon capturados${tot.shiny ? ` · ${tot.shiny} shiny ✨` : ''}</p>${acomp}${listaSuyos}
       <div class="pestanas" role="tablist">${tabs.map(t => {
@@ -315,7 +350,7 @@
       }).map(p => {
         const n = veces[t].get(String(p.clave)) || 0;
         return `<div class="poke ${n ? 'tiene' : 'falta'}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)} · ${n ? 'lo tiene' + (n === 1 ? ' 1 entrenador' : 'n ' + n + ' entrenadores') : 'nadie lo tiene todavía'}">
-          ${n ? `<span class="nivel veces">👤 ${n}</span>` : ''}
+          ${n ? `<span class="nivel veces">×${n}</span>` : ''}
           <div class="img" style="background-image:url(img/${p.hoja}.jpg);background-position:-${(p.idx % cols) * cel}px -${Math.floor(p.idx / cols) * cel}px"></div>
           <div class="n">#${String(p.dex).padStart(4, '0')}</div><div class="nom">${esc(p.nombre)}</div></div>`;
       }).join('');
@@ -381,14 +416,14 @@
     if (actual === el) parar(); else animar(el);
   });
 
-  document.getElementById('buscarEntrenador').addEventListener('submit', ev => {
-    ev.preventDefault();
+  document.getElementById('buscarEntrenador').addEventListener('submit', ev => { ev.preventDefault(); buscar(); });
+  function buscar() {
     const v = entrada.value.trim().replace(/^@/, '');
     if (!v) return;
     const k = Object.keys(datos.e).find(x => x === v.toLowerCase() || (datos.e[x].n || '').toLowerCase() === v.toLowerCase()) || v.toLowerCase();
     if (datos.e[k]) recordar(k);
     estado.tab = 'normal'; ir(k);
-  });
+  }
 
   cargarCapturas();
 })();
