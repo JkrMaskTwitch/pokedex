@@ -304,6 +304,18 @@
   let esperaCombate = 0, repeticion = 0;
   function marcarNav(n) { document.querySelectorAll('.cabecera .nav a').forEach(a => { if (a.dataset.nav === n) a.setAttribute('aria-current', 'page'); }); }
   const nombreDe = l => l.f && l.f !== l.n ? l.f : l.n;   // forma final (megaevolucionado...) si se transformó
+  // Formas en combate: los que pueden transformarse con el 5 (l.p = 1: acompañante Mega, Gigamax o Dominante) empiezan en su
+  // forma normal (l.n); en cada turno, t[i][4] / t[i][5] dicen si a / b está transformado (el Gigamax vuelve a la normal a
+  // los 3 ataques). Combates antiguos, sin esos datos: siempre la forma final, como antes.
+  const conFormas = c => (c.t || []).some(x => x.length > 5);
+  const formaEn = (c, x, i) => !conFormas(c) ? 1 : i < 0 ? 0 : (Number(c.t[i][x === 'a' ? 4 : 5]) || 0);
+  function pokePorNombre(nombre) {
+    for (const t of tabs) { if (t === 'shiny') continue; const p = TABS[t].find(x => x.nombre === nombre); if (p) return p; }
+    return null;
+  }
+  const pokeForma = (l, forma) => (l.p && !forma && pokePorNombre(l.n)) || pokePorClave(l.c);
+  const nombreForma = (l, forma) => !conFormasL(l) ? nombreDe(l) : (forma && l.f ? l.f : l.n);
+  const conFormasL = l => l._formas;
   // yo = el entrenador desde el que se mira (su página, o quien se ha buscado en este navegador). Si no ha luchado en ese
   // combate, se mira desde quien retó. Verde = he ganado; rojo = he perdido.
   function filasCombates(lista, yo) {
@@ -346,9 +358,11 @@
     const t = c.t || [], ult = t.length ? t[t.length - 1] : null;
     const hpA = ult ? ult[2] : c.a.max, hpB = ult ? ult[3] : c.b.max;
     const gana = c.gana === 'b' ? c.b : c.a, pierde = c.gana === 'b' ? c.a : c.b;
-    const luchador = (l, x, hp) => `<div class="luchador ${c.gana === x ? 'ganador' : 'perdedor'}" data-x="${x}">
-      ${spriteAnim(pokePorClave(l.c))}
-      <div class="quien"><b class="nombre">${esc(nombreDe(l))}</b> <span class="nv">Nv. ${l.nv}</span></div>
+    c.a._formas = c.b._formas = conFormas(c);
+    const fin_ = t.length - 1, fA = formaEn(c, 'a', fin_), fB = formaEn(c, 'b', fin_);
+    const luchador = (l, x, hp, fm) => `<div class="luchador ${c.gana === x ? 'ganador' : 'perdedor'}" data-x="${x}" data-forma="${fm}">
+      <div class="spr">${spriteAnim(pokeForma(l, fm))}</div>
+      <div class="quien"><b class="nombre">${esc(nombreForma(l, fm))}</b> <span class="nv">Nv. ${l.nv}</span></div>
       <div class="entrenador-de">${enlaceE(l.u)}${l.e ? ` · <small>${esc(l.e)}</small>` : ''}</div>
       <div class="vida">${barra(hp, l.max)}<span class="ps"><span class="hp">${hp}</span> / ${l.max} PS</span></div>
       ${c.gana === x ? '<div class="corona">🏆 Ganador</div>' : ''}
@@ -358,34 +372,50 @@
       <h1>Combate #${c.id}</h1>
       <p class="resumen">${esc(fecha(c.fecha))} · ${t.length} ataques</p>
       <div class="fijo-combate">
-      <div class="ring">${luchador(c.a, 'a', hpA)}<div class="vs">VS</div>${luchador(c.b, 'b', hpB)}</div>
+      <div class="ring">${luchador(c.a, 'a', hpA, fA)}<div class="vs">VS</div>${luchador(c.b, 'b', hpB, fB)}</div>
       <div class="resultado">
-        <p class="gana">🏆 Gana <b>${esc(nombreDe(gana))}</b> de ${enlaceE(gana.u)} contra ${esc(nombreDe(pierde))} de ${enlaceE(pierde.u)}${c.motivo === 'tiempo' ? ' <small>(el combate se alargó demasiado: gana quien conservaba más vida)</small>' : ''}</p>
+        <p class="gana">🏆 Gana <b>${esc(nombreForma(gana, c.gana === 'b' ? fB : fA))}</b> de ${enlaceE(gana.u)} contra ${esc(nombreForma(pierde, c.gana === 'b' ? fA : fB))} de ${enlaceE(pierde.u)}${c.motivo === 'tiempo' ? ' <small>(el combate se alargó demasiado: gana quien conservaba más vida)</small>' : ''}</p>
         ${c.premio ? `<p class="premio">🎁 ${esc(c.premio)}${c.sube ? ` ¡Sube al nivel ${c.nivel}!` : ''}</p>` : ''}
         ${c.gana === 'a' ? `<p class="nota">@${esc(c.a.u)} recupera sus puntos del canal.</p>` : ''}
       </div>
       <div class="controles"><button id="repetir" type="button">▶ Ver paso a paso</button></div>
       </div>
-      <details class="desplegable" id="desplegable">
-        <summary>⚔️ Turno a turno <small>(${t.length} ataques)</small></summary>
+      <div class="caja-turnos" id="cajaTurnos">
+        <h2>⚔️ Turno a turno <small>(${t.length} ataques)</small></h2>
         <ol class="turnos">${t.map((x, i) => `<li class="turno ${x[1] === 'b' ? 'b' : 'a'}" data-i="${i}">
           <span class="n">${i + 1}</span><span class="txt">${esc(x[0])}</span>
           <span class="ps">${esc(c.a.n)} ${x[2]} · ${esc(c.b.n)} ${x[3]}</span></li>`).join('')}</ol>
-      </details>
+      </div>
     </section>`;
     enlacesInternos(app);
-    altoCabecera();
-    // El botón empieza o para la repetición; al cerrar el desplegable también se para
-    const fin = () => { pararRepeticion(); app.querySelector('.combate').classList.remove('repitiendo'); pintarVida(c, hpA, hpB); document.getElementById('repetir').textContent = '▶ Ver paso a paso'; };
+    altoCabecera(); altoCaja(); app.querySelectorAll('.luchador img').forEach(im => im.addEventListener('load', altoCaja));
+    // El botón empieza o para la repetición
+    const fin = () => { pararRepeticion(); app.querySelector('.combate').classList.remove('repitiendo'); pintarVida(c, hpA, hpB); pintarForma(c, t.length - 1); document.getElementById('repetir').textContent = '▶ Ver paso a paso'; };
     finRepeticion = fin;
     document.getElementById('repetir').addEventListener('click', () => {
       if (repeticion) { fin(); return; }
-      document.getElementById('desplegable').open = true;
       document.getElementById('repetir').textContent = '⏹ Parar';
       repetir(c);
     });
-    document.getElementById('desplegable').addEventListener('toggle', ev => { if (!ev.target.open && repeticion) fin(); });
   }
+  // Cambia la animación (y el nombre) del que se transforma o vuelve a su forma normal en el turno i
+  function pintarForma(c, i) {
+    for (const x of ['a', 'b']) {
+      const el = app.querySelector(`.luchador[data-x="${x}"]`), f = formaEn(c, x, i); if (!el || String(el.dataset.forma) === String(f)) continue;
+      el.dataset.forma = f;
+      el.querySelector('.spr').innerHTML = spriteAnim(pokeForma(c[x], f));
+      el.querySelector('.nombre').textContent = nombreForma(c[x], f);
+      el.classList.remove('cambio'); void el.offsetWidth; el.classList.add('cambio');
+    }
+  }
+  // El recuadro de los turnos ocupa lo que queda de pantalla: la página no se mueve y, si hay más turnos, sale su barra
+  function altoCaja() {
+    const ol = document.querySelector('.caja-turnos .turnos'); if (!ol) return;
+    const pie = document.querySelector('.pie'), arriba = ol.getBoundingClientRect().top + window.scrollY;
+    const libre = window.innerHeight - arriba - (pie ? pie.offsetHeight + 24 : 24) - 18;
+    ol.style.maxHeight = Math.max(140, Math.floor(libre)) + 'px';
+  }
+  window.addEventListener('resize', () => altoCaja());
   let finRepeticion = () => { };
   function pintarVida(c, hpA, hpB) {
     for (const [x, hp, max] of [['a', hpA, c.a.max], ['b', hpB, c.b.max]]) {
@@ -409,6 +439,8 @@
     filas.forEach(f => f.classList.remove('visto', 'actual'));
     app.querySelectorAll('.luchador').forEach(el => el.classList.remove('ko'));
     pintarVida(c, c.a.max, c.b.max);
+    pintarForma(c, -1);
+    const caja = app.querySelector('.caja-turnos .turnos'); if (caja) caja.scrollTop = 0;
     let i = 0;
     const paso = () => {
       if (i > 0) filas[i - 1].classList.remove('actual');
@@ -416,6 +448,7 @@
       filas[i].classList.add('visto', 'actual');
       filas[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       pintarVida(c, t[i][2], t[i][3]);
+      pintarForma(c, i);
       app.querySelectorAll('.luchador').forEach(el => el.classList.toggle('ko', Number(el.dataset.x === 'b' ? t[i][3] : t[i][2]) <= 0));
       i++; repeticion = setTimeout(paso, 600);
     };
