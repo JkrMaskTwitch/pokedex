@@ -56,6 +56,16 @@
   const fecha = s => { const f = new Date(s); return isNaN(f) ? '' : f.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }); };
   const enlaceE = u => `<a href="?e=${encodeURIComponent(u)}" data-e="${esc(u)}">@${esc(u)}</a>`;
   const barra = (v, max, clase) => `<span class="barra-vida ${clase || ''}"><i style="width:${max > 0 ? Math.max(0, Math.min(100, 100 * v / max)).toFixed(1) : 0}%"></i></span>`;
+  // Medallas de cada Pokémon según su nivel (igual que PKX_MEDALLA en 4_generar_deck.ps1). Al 100: Maestría y premio.
+  const MEDALLAS = [[100, '🏆', 'Maestría'], [75, '💎', 'Diamante'], [50, '🥇', 'Oro'], [25, '🥈', 'Plata'], [10, '🥉', 'Bronce']];
+  const medalla = nv => MEDALLAS.find(m => nv >= m[0]) || null;
+  const siguienteMedalla = nv => [...MEDALLAS].reverse().find(m => nv < m[0]) || null;
+  function medallero(login) {   // cuántos Pokémon tiene con cada medalla (de Maestría a Bronce)
+    const r = MEDALLAS.map(() => 0), nv = (datos.e[login] && datos.e[login].nv) || {};
+    for (const k in nv) { const i = MEDALLAS.findIndex(m => nv[k] >= m[0]); if (i >= 0) r[i]++; }
+    return r;
+  }
+  const htmlMedallero = r => `<span class="medallero">${MEDALLAS.map((m, i) => r[i] ? `<span title="${r[i]} con medalla de ${m[2]}">${m[1]} ${r[i]}</span>` : '').join('')}</span>`;
   function enlacesInternos(raiz) {
     raiz.querySelectorAll('a[data-e]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.tab = 'normal'; ir(a.dataset.e); }));
     raiz.querySelectorAll('a[data-c]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); irA('?c=' + a.dataset.c); }));
@@ -185,12 +195,23 @@
     document.title = 'Mask Pokédex';
     const filas = Object.keys(datos.e).map(k => ({ k, n: datos.e[k].n || k, ...contar(k) }))
       .filter(r => r.total + r.shiny > 0).sort((a, b) => b.total - a.total || b.shiny - a.shiny || a.n.localeCompare(b.n));
+    // Medallero: primero quien tiene más Maestrías, luego más Diamantes, etc.
+    const medallas = filas.map(r => ({ ...r, m: medallero(r.k) })).filter(r => r.m.some(x => x))
+      .sort((a, b) => { for (let i = 0; i < MEDALLAS.length; i++) if (b.m[i] !== a.m[i]) return b.m[i] - a.m[i]; return a.n.localeCompare(b.n); });
     app.innerHTML = `<section class="portada">
       <h1>Entrenadores</h1>
       <p>${filas.length ? 'Busca tu nombre de Twitch o elige uno de la lista para ver su Pokédex.' : 'Aún no hay capturas registradas.'}</p>
-      <ol class="ranking">${filas.map((r, i) => `<li><a href="?e=${encodeURIComponent(r.k)}" data-e="${esc(r.k)}">
-        <span class="pos">${i + 1}</span><span>${esc(r.n)}</span>
-        <span class="num">${r.total}${r.shiny ? `<small>✨ ${r.shiny}</small>` : ''}</span></a></li>`).join('')}</ol>
+      <div class="portada-cols">
+        <div><h2>📘 Más capturas</h2>
+        <ol class="ranking">${filas.map((r, i) => `<li><a href="?e=${encodeURIComponent(r.k)}" data-e="${esc(r.k)}">
+          <span class="pos">${i + 1}</span><span>${esc(r.n)}</span>
+          <span class="num">${r.total}${r.shiny ? `<small>✨ ${r.shiny}</small>` : ''}</span></a></li>`).join('')}</ol></div>
+        <div><h2>🏅 Medallero</h2>
+        <p class="ayuda">Cada Pokémon gana medallas al subir de nivel: 🥉 10 · 🥈 25 · 🥇 50 · 💎 75 · 🏆 100 (Maestría: ¡premio de una evolución!).</p>
+        ${medallas.length ? `<ol class="ranking">${medallas.map((r, i) => `<li><a href="?e=${encodeURIComponent(r.k)}" data-e="${esc(r.k)}">
+          <span class="pos">${i + 1}</span><span>${esc(r.n)}</span>
+          <span class="num">${htmlMedallero(r.m)}</span></a></li>`).join('')}</ol>` : '<p class="aviso">Aún nadie tiene medallas. ¡Pon un acompañante y habla en el chat para subirlo de nivel!</p>'}</div>
+      </div>
     </section>`;
     app.querySelectorAll('.ranking a').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); estado.tab = 'normal'; ir(a.dataset.e); }));
   }
@@ -217,8 +238,10 @@
           ${spriteAnim(p)}
           <div class="datos">
             <div class="titulo"><span class="etq">★ Acompañante</span><b>${esc(p.nombre)}</b></div>
-            <div class="nivel-xp"><span class="nv">Nivel ${nv}</span>
-              ${ac.meta ? `<span class="xp">Experiencia ${ac.xp || 0} / ${ac.meta}</span>${barra(ac.xp || 0, ac.meta, 'xp')}` : ''}</div>
+            <div class="nivel-xp"><span class="nv">${medalla(nv) ? `<span title="Medalla de ${medalla(nv)[2]}">${medalla(nv)[1]}</span> ` : ''}Nivel ${nv}</span>
+              ${ac.meta && nv < 100 ? `<span class="xp">Experiencia ${ac.xp || 0} / ${ac.meta}</span>${barra(ac.xp || 0, ac.meta, 'xp')}` : ''}</div>
+            <p class="proxima">${nv >= 100 ? '🏆 ¡Maestría! Ha llegado al nivel máximo.'
+              : `Próxima medalla: ${siguienteMedalla(nv)[1]} ${siguienteMedalla(nv)[2]} en el nivel ${siguienteMedalla(nv)[0]}${siguienteMedalla(nv)[0] === 100 ? ' (Maestría: ¡premio de una evolución!)' : ''}`}</p>
             <ol class="movs">${movs}</ol>
             <p class="ayuda">En el chat: <code>!movimientos</code> · <code>!enseñar movimiento posición</code></p>
           </div>
@@ -230,7 +253,7 @@
     app.innerHTML = `<section class="entrenador">
       ${selectorDex(login)}
       <h1>${esc(nombre)}</h1>
-      <p class="resumen">${tot.total} Pokémon capturados${tot.shiny ? ` · ${tot.shiny} shiny ✨` : ''}</p>${acomp}${listaSuyos}
+      <p class="resumen">${tot.total} Pokémon capturados${tot.shiny ? ` · ${tot.shiny} shiny ✨` : ''}${medallero(login).some(x => x) ? ` · Medallas: ${htmlMedallero(medallero(login))}` : ''}</p>${acomp}${listaSuyos}
       <div class="pestanas" role="tablist">${tabs.map(t => {
         const n = TABS[t].filter(p => cap[t].has(p.clave)).length, de = TABS[t].length;
         return `<button class="pestana ${t === 'shiny' ? 'shiny' : ''}" role="tab" data-t="${t}" aria-selected="${t === estado.tab}">
@@ -398,8 +421,8 @@
       const tiene = cap[t].has(p.clave);
       const pos = `-${(p.idx % cols) * cel}px -${Math.floor(p.idx / cols) * cel}px`;
       const nv = tiene ? niveles[p.clave] : 0, esAcomp = tiene && ent.a !== undefined && String(ent.a) === String(p.clave);
-      return `<div class="poke ${tiene ? 'tiene' : 'falta'}${esAcomp ? ' acompanante' : ''}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}${nv ? ' · nivel ' + nv : ''}${esAcomp ? ' · acompañante' : ''}">
-        ${tiene ? (esAcomp ? '<span class="marca acomp">★</span>' : '<span class="marca ok">●</span>') : ''}${nv ? `<span class="nivel">Nv. ${nv}</span>` : ''}
+      return `<div class="poke ${tiene ? 'tiene' : 'falta'}${esAcomp ? ' acompanante' : ''}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}${nv ? ' · nivel ' + nv : ''}${medalla(nv) ? ' · medalla de ' + medalla(nv)[2] : ''}${esAcomp ? ' · acompañante' : ''}">
+        ${tiene ? (esAcomp ? '<span class="marca acomp">★</span>' : '<span class="marca ok">●</span>') : ''}${nv ? `<span class="nivel">${medalla(nv) ? medalla(nv)[1] + ' ' : ''}Nv. ${nv}</span>` : ''}
         <div class="img" style="background-image:url(img/${p.hoja}.jpg);background-position:${pos}"></div>
         <div class="n">#${String(p.dex).padStart(4, '0')}</div><div class="nom">${esc(p.nombre)}</div></div>`;
     }).join('');
