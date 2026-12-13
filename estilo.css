@@ -337,3 +337,6 @@ body:has(.combate) .pie { display: none; }
 .combate > h1 { display: inline-block; font-size: 22px; margin: 0 12px 0 0; }
 .combate > .resumen { display: inline-block; margin: 0; }
 .combate .fijo-combate { padding-top: 6px; }
+
+/* Ficha del entrenador: debajo de su último combate, enlace a todos */
+.combates-entrenador .ver-todos { margin: 8px 0 0; font-size: 13px; text-align: right; }
