@@ -229,19 +229,21 @@
     // Acompañante (lo elige con !acompañante en el chat): nivel, experiencia y movimientos; y sus últimos combates
     let acomp = '';
     if (e.a) {
-      const p = pokePorClave(e.a), ac = e.ac || {}, nv = ac.nv || (e.nv && e.nv[e.a]) || 1;
+      // e.ai = s_<clave> si el acompañante es el shiny (tiene su propio nivel)
+      const esS = String(e.ai || '').startsWith('s_'), id = e.ai || e.a;
+      const p = (esS && TABS.shiny.find(x => String(x.clave) === String(e.a))) || pokePorClave(e.a), ac = e.ac || {}, nv = ac.nv || (e.nv && e.nv[id]) || 1;
       if (p) {
         const movs = (ac.m || [null, null, null, null]).map((m, i) => m
           ? `<li><span class="pos">${i + 1}</span><b>${esc(m[0])}</b><small>${m[1] > 0 ? 'poder ' + m[1] : 'sin daño'}</small></li>`
           : `<li class="libre"><span class="pos">${i + 1}</span>hueco libre</li>`).join('');
         acomp = `<div class="ficha-acomp" id="acompanante">
-          ${spriteAnim(p)}
+          ${esS ? sprite(p, 'grande') : spriteAnim(p)}
           <div class="datos">
-            <div class="titulo"><span class="etq">★ Acompañante</span><b>${esc(p.nombre)}</b></div>
+            <div class="titulo"><span class="etq">★ Acompañante</span><b>${esc(p.nombre)}${esS ? ' ✨' : ''}</b></div>
             <div class="nivel-xp"><span class="nv">${medalla(nv) ? `<span title="Medalla de ${medalla(nv)[2]}">${medalla(nv)[1]}</span> ` : ''}Nivel ${nv}</span>
               ${ac.meta && nv < 100 ? `<span class="xp">Experiencia ${ac.xp || 0} / ${ac.meta}</span>${barra(ac.xp || 0, ac.meta, 'xp')}` : ''}</div>
             <p class="proxima">${nv >= 100 ? '🏆 ¡Maestría! Ha llegado al nivel máximo.'
-              : `Próxima medalla: ${siguienteMedalla(nv)[1]} ${siguienteMedalla(nv)[2]} en el nivel ${siguienteMedalla(nv)[0]}${siguienteMedalla(nv)[0] === 100 ? ' (Maestría: ¡premio de una evolución!)' : ''}`}</p>
+              : `Próxima medalla: ${siguienteMedalla(nv)[1]} ${siguienteMedalla(nv)[2]} en el nivel ${siguienteMedalla(nv)[0]}${siguienteMedalla(nv)[0] === 100 ? ' (Maestría: ¡premio para tu Pokédex!)' : ''}`}</p>
             <ol class="movs">${movs}</ol>
             <p class="ayuda">En el chat: <code>!movimientos</code> · <code>!enseñar movimiento posición</code></p>
           </div>
@@ -420,7 +422,9 @@
     const html = lista.map(p => {
       const tiene = cap[t].has(p.clave);
       const pos = `-${(p.idx % cols) * cel}px -${Math.floor(p.idx / cols) * cel}px`;
-      const nv = tiene ? niveles[p.clave] : 0, esAcomp = tiene && ent.a !== undefined && String(ent.a) === String(p.clave);
+      // En la pestaña Shiny, el nivel es el del shiny (s_<clave>), que sube aparte del normal
+      const idNv = t === 'shiny' ? 's_' + p.clave : String(p.clave);
+      const nv = tiene ? niveles[idNv] : 0, esAcomp = tiene && ent.a !== undefined && String(ent.ai || ent.a) === idNv;
       return `<div class="poke ${tiene ? 'tiene' : 'falta'}${esAcomp ? ' acompanante' : ''}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}${nv ? ' · nivel ' + nv : ''}${medalla(nv) ? ' · medalla de ' + medalla(nv)[2] : ''}${esAcomp ? ' · acompañante' : ''}">
         ${tiene ? (esAcomp ? '<span class="marca acomp">★</span>' : '<span class="marca ok">●</span>') : ''}${nv ? `<span class="nivel">${medalla(nv) ? medalla(nv)[1] + ' ' : ''}Nv. ${nv}</span>` : ''}
         <div class="img" style="background-image:url(img/${p.hoja}.jpg);background-position:${pos}"></div>
