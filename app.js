@@ -337,11 +337,14 @@
       const g = c.gana === 'b' ? c.b : c.a, p = c.gana === 'b' ? c.a : c.b;
       const lado = yo && String(c.b.u || '').toLowerCase() === yo && String(c.a.u || '').toLowerCase() !== yo ? 'b' : 'a';
       const res = c.gana === lado ? 'gano' : 'pierdo';
-      const mini = x => `<span class="mini-l${c.gana === x ? '' : ' derrota'}">${sprite(pokePorClave(c[x].c), 'mini')}</span>`;
+      // Cómo terminó cada uno: transformado (Mega, Dominante) o en su forma normal (también el Gigamax que volvió)
+      const ult = (c.t || []).length - 1, fm = x => formaEn(c, x, ult);
+      const nom = x => conFormas(c) ? (fm(x) && c[x].f ? c[x].f : c[x].n) : nombreDe(c[x]);
+      const mini = x => `<span class="mini-l${c.gana === x ? '' : ' derrota'}">${sprite(pokeForma(c[x], fm(x)), 'mini')}</span>`;
       return `<li class="${res}"><a href="?c=${c.id}" data-c="${c.id}" title="${res === 'gano' ? 'Victoria' : 'Derrota'} de @${esc(c[lado].u)}">
         <span class="num">#${c.id}</span>
-        <span class="lados">${mini('a')}<b>${esc(c.a.n)}</b> <small>@${esc(c.a.u)}</small>
-          <span class="vs">vs</span>${mini('b')}<b>${esc(c.b.n)}</b> <small>@${esc(c.b.u)}</small></span>
+        <span class="lados">${mini('a')}<b>${esc(nom('a'))}</b> <small>@${esc(c.a.u)}</small>
+          <span class="vs">vs</span>${mini('b')}<b>${esc(nom('b'))}</b> <small>@${esc(c.b.u)}</small></span>
         <span class="res">🏆 @${esc(g.u)}</span><span class="cuando">${esc(fecha(c.fecha))}</span></a></li>`;
     }).join('')}</ol>`;
   }
