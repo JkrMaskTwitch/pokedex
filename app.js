@@ -253,14 +253,14 @@
         // Todos los movimientos que aprende subiendo de nivel (ac.ap = [[nivel, nombre, poder], ...], de 7_subir_web.ps1)
         const enUso = new Set((ac.m || []).filter(Boolean).map(m => m[0]));
         const aprende = (ac.ap || []).map(([lv, nom, pod]) => {
-          const est = enUso.has(nom) ? ['usa', '✔ Lo usa'] : lv <= nv ? ['sabe', 'Aprendido'] : ['bloq', '🔒 Nivel ' + lv];
+          const est = enUso.has(nom) ? ['usa', '✔ Lo usa'] : lv <= nv ? ['sabe', 'Puede aprender'] : ['bloq', '🔒 Nivel ' + lv];
           return `<li class="${est[0]}"><span class="lv">Nv. ${lv}</span><b>${esc(nom)}</b><small>${pod > 0 ? 'poder ' + pod : 'sin daño'}</small><span class="est">${est[1]}</span></li>`;
         }).join('');
         const nSabe = (ac.ap || []).filter(x => x[0] <= nv).length;
         const listaAprende = aprende ? `<div class="aprende">
-            <h3>Movimientos que aprende <small>${nSabe} de ${(ac.ap || []).length} aprendidos</small></h3>
+            <h3>Movimientos que aprende <small>${nSabe} de ${(ac.ap || []).length} disponibles</small></h3>
             <ul>${aprende}</ul>
-            <p class="ayuda">Los «Aprendido» se los puedes poner con <code>!enseñar movimiento posición</code> en el chat (p. ej. <code>!enseñar ${esc(((ac.ap || []).find(x => x[0] <= nv && !enUso.has(x[1])) || (ac.ap || [])[0])[1])} 1</code>).</p>
+            <p class="ayuda">Los «Puede aprender» se los puedes poner con <code>!enseñar movimiento posición</code> en el chat (p. ej. <code>!enseñar ${esc(((ac.ap || []).find(x => x[0] <= nv && !enUso.has(x[1])) || (ac.ap || [])[0])[1])} 1</code>).</p>
           </div>` : '';
         acomp = `<div class="ficha-acomp${aprende ? ' con-aprende' : ''}" id="acompanante">
           ${esS ? sprite(p, 'grande') : spriteAnim(p)}
@@ -408,7 +408,7 @@
       filas[i].classList.add('visto', 'actual');
       filas[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       pintarVida(c, t[i][2], t[i][3]);
-      i++; repeticion = setTimeout(paso, 1400);
+      i++; repeticion = setTimeout(paso, 600);
     };
     paso();
   }
@@ -435,6 +435,7 @@
       return;
     }
     const ent = datos.e[login] || {}, niveles = ent.nv || {};
+    const vistos = capturasVistas(login, cap);
     const q = estado.texto.trim().toLowerCase();
     const lista = TABS[t].filter(p => {
       const tiene = cap[t].has(p.clave);
@@ -452,13 +453,32 @@
       // En la pestaña Shiny, el nivel es el del shiny (s_<clave>), que sube aparte del normal
       const idNv = t === 'shiny' ? 's_' + p.clave : String(p.clave);
       const nv = tiene ? niveles[idNv] : 0, esAcomp = tiene && ent.a !== undefined && String(ent.ai || ent.a) === idNv;
-      return `<div class="poke ${tiene ? 'tiene' : 'falta'}${claseMedalla(nv)}${esAcomp ? ' acompanante' : ''}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}${nv ? ' · nivel ' + nv : ''}${medalla(nv) ? ' · medalla de ' + medalla(nv)[2] : ''}${esAcomp ? ' · acompañante' : ''}">
-        ${tiene ? (esAcomp ? '<span class="marca acomp">★</span>' : '<span class="marca ok">●</span>') : ''}${nv ? `<span class="nivel">${medalla(nv) ? medalla(nv)[1] + ' ' : ''}Nv. ${nv}</span>` : ''}
+      const nuevo = tiene && !esAcomp && !vistos.has(t + ':' + p.clave);
+      return `<div class="poke ${tiene ? 'tiene' : 'falta'}${nuevo ? ' nuevo' : ''}${claseMedalla(nv)}${esAcomp ? ' acompanante' : ''}" data-k="${esc(t + ':' + p.clave)}" data-anim="${esc(p.anim || '')}" title="${esc(p.nombre)}${tiene ? ' · capturado' : ' · no capturado'}${nv ? ' · nivel ' + nv : ''}${medalla(nv) ? ' · medalla de ' + medalla(nv)[2] : ''}${esAcomp ? ' · acompañante' : ''}">
+        ${esAcomp ? '<span class="marca acomp">★</span>' : nuevo ? '<span class="marca ok" title="¡Nuevo!">●</span>' : ''}${nv ? `<span class="nivel">${medalla(nv) ? medalla(nv)[1] + ' ' : ''}Nv. ${nv}</span>` : ''}
         <div class="img" style="background-image:url(img/${p.hoja}.jpg);background-position:${pos}"></div>
         <div class="n">#${String(p.dex).padStart(4, '0')}</div><div class="nom">${esc(p.nombre)}</div></div>`;
     }).join('');
+    // Al pasar el ratón (o tocar) por una captura nueva, se quita el punto verde y queda como vista
     document.getElementById('rejilla').innerHTML = html || `<p class="aviso">${estado.medalla ? 'Todavía no tienes ningún Pokémon con esa medalla en esta pestaña. ¡Sube a tu acompañante de nivel hablando en el chat!' : 'Nada que mostrar con este filtro.'}</p>`;
+    document.querySelectorAll('#rejilla .poke.nuevo').forEach(el => {
+      const visto = () => {
+        if (!el.classList.contains('nuevo')) return;
+        el.classList.remove('nuevo'); const m = el.querySelector('.marca.ok'); if (m) m.remove();
+        vistos.add(el.dataset.k); guardarVistas(login, vistos);
+      };
+      el.addEventListener('pointerenter', visto); el.addEventListener('click', visto);
+    });
   }
+  // Capturas ya vistas de cada entrenador (en este navegador). La primera vez se dan todas por vistas: el punto verde
+  // solo sale en las que lleguen después.
+  function capturasVistas(login, cap) {
+    let lista = null; try { lista = JSON.parse(localStorage.getItem('pkx_vistos_' + login)); } catch (e) { }
+    if (Array.isArray(lista)) return new Set(lista);
+    const s = new Set(); for (const t of tabs) for (const c of cap[t]) s.add(t + ':' + c);
+    guardarVistas(login, s); return s;
+  }
+  function guardarVistas(login, s) { try { localStorage.setItem('pkx_vistos_' + login, JSON.stringify([...s])); } catch (e) { } }
 
   // ---- Animación: al pasar el ratón (o al tocar en el móvil) se cambia la miniatura por la animación ----
   const rejillaDe = () => document.getElementById('rejilla');
