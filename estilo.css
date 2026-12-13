@@ -75,6 +75,13 @@ main { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 24px; }
 }
 .chip { background: transparent; border: 1px solid var(--borde); color: var(--suave); padding: 6px 12px; font-weight: 600; }
 .chip[aria-pressed="true"] { border-color: var(--texto); color: var(--texto); }
+/* Desplegables (Mostrar / Maestrías) */
+.desp { display: inline-flex; align-items: center; gap: 6px; color: var(--suave); font-size: 13px; font-weight: 600; }
+.desp select {
+  padding: 7px 10px; border-radius: 8px; border: 1px solid var(--borde); background: var(--ficha); color: var(--texto);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.desp select:focus { outline: 2px solid var(--texto); outline-offset: 1px; }
 
 /* Rejilla */
 .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
@@ -135,6 +142,23 @@ code { background: var(--ficha); padding: 1px 6px; border-radius: 5px; }
   background: var(--ficha); border: 1px solid #f5c542; border-radius: 14px; padding: 14px 20px; margin: 0 0 18px; max-width: 760px;
 }
 .ficha-acomp .datos { flex: 1; min-width: 240px; }
+/* Movimientos que aprende (a la derecha de la ficha) */
+.ficha-acomp.con-aprende { max-width: 1120px; align-items: flex-start; }
+.ficha-acomp .aprende { flex: 0 1 330px; min-width: 260px; }
+.aprende h3 { margin: 0 0 8px; font-size: 15px; }
+.aprende h3 small { color: var(--suave); font-weight: 500; font-size: 12px; margin-left: 6px; }
+.aprende ul { list-style: none; margin: 0; padding: 0 4px 0 0; max-height: 300px; overflow-y: auto; display: grid; gap: 4px; }
+.aprende li { display: grid; grid-template-columns: 52px 1fr auto; grid-template-areas: "lv nom est" "lv pod est"; column-gap: 8px; align-items: center;
+  padding: 5px 10px; border-radius: 8px; background: #2b2f44; font-size: 13px; }
+.aprende .lv { grid-area: lv; color: var(--suave); font-size: 12px; font-variant-numeric: tabular-nums; }
+.aprende li b { grid-area: nom; font-weight: 600; }
+.aprende li small { grid-area: pod; color: var(--suave); font-size: 11px; }
+.aprende .est { grid-area: est; font-size: 12px; font-weight: 700; color: var(--suave); }
+.aprende li.usa { box-shadow: inset 3px 0 0 #f5c542; }
+.aprende li.usa .est { color: #f5c542; }
+.aprende li.sabe .est { color: var(--ok); }
+.aprende li.bloq { background: transparent; border: 1px dashed var(--borde); color: var(--suave); }
+.aprende li.bloq b { color: var(--suave); font-weight: 500; }
 .ficha-acomp .titulo { display: flex; align-items: baseline; gap: 10px; font-size: 20px; }
 .ficha-acomp .etq { color: #f5c542; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
 .nivel-xp { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 10px; }
@@ -270,3 +294,11 @@ code { background: var(--ficha); padding: 1px 6px; border-radius: 5px; }
 .ranking .medallero { font-size: 14px; justify-content: flex-end; }
 .ficha-acomp .proxima { margin: -4px 0 10px; color: var(--suave); font-size: 13px; }
 @media (max-width: 900px) { .portada-cols { grid-template-columns: 1fr; } .portada-cols > div:nth-child(2) { order: -1; } }
+
+/* Borde de cada Pokémon del color de su medalla (Bronce 10, Plata 25, Oro 50, Diamante 75, Maestría 100) */
+.poke.med-bronce { border: 2px solid #c8864a; }
+.poke.med-plata { border: 2px solid #c9d1dc; }
+.poke.med-oro { border: 2px solid #f5c542; box-shadow: 0 0 8px rgba(245, 197, 66, .35); }
+.poke.med-diamante { border: 2px solid #6fd8ff; box-shadow: 0 0 10px rgba(111, 216, 255, .45); }
+.poke.med-maestria { border: 2px solid #c77dff; box-shadow: 0 0 12px rgba(199, 125, 255, .6), inset 0 0 10px rgba(199, 125, 255, .25); }
+.poke[class*="med-"] { padding: 7px 3px 5px; }   /* el borde es 1 px más grueso: la tarjeta no cambia de tamaño */
