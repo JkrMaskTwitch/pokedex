@@ -317,3 +317,5 @@ code { background: var(--ficha); padding: 1px 6px; border-radius: 5px; }
 .luchador.ko :is(.anim-grande, .img) { filter: grayscale(1); opacity: .6; }
 .ficha-acomp .nota-xp { margin: 4px 0 8px; font-size: 12px; color: var(--suave); }
 .ficha-acomp .nota-xp b { color: var(--texto); }
+/* Aviso cuando la rejilla está vacía: ocupa toda la fila, centrado */
+.rejilla > .aviso { grid-column: 1 / -1; justify-self: center; max-width: 640px; margin: 0; padding: 40px 16px; line-height: 1.5; }
