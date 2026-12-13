@@ -104,6 +104,10 @@ main { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 24px; }
 .poke.tiene { border-color: #2f6b4f; }
 .poke .marca { position: absolute; top: 5px; right: 7px; font-size: 13px; }
 .poke .marca.ok { color: var(--ok); }
+/* Captura nueva: punto verde que late hasta que se pasa el ratón por encima */
+.poke.nuevo .marca.ok { animation: latido 1.4s ease-in-out infinite; text-shadow: 0 0 6px var(--ok); }
+@keyframes latido { 50% { transform: scale(1.35); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .poke.nuevo .marca.ok { animation: none; } }
 
 .pie {
   display: flex; flex-wrap: wrap; gap: 6px 24px; justify-content: space-between;
