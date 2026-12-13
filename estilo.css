@@ -224,3 +224,25 @@ code { background: var(--ficha); padding: 1px 6px; border-radius: 5px; }
 .poke .nivel, .poke .marca { z-index: 2; }
 .poke .nivel { background: rgba(0, 0, 0, .65); padding: 1px 5px; border-radius: 6px; font-size: 12px; line-height: 1.4; }
 .poke .nivel.veces { color: var(--suave); font-weight: 600; }
+
+/* Combate: los dos Pokémon fijos arriba; los turnos debajo, en un desplegable */
+.combate .ring { position: sticky; top: var(--alto-cab, 70px); z-index: 4; background: var(--fondo, #14151f); padding: 8px 0; }
+.desplegable { margin-top: 6px; border: 1px solid var(--borde); border-radius: 12px; background: #1b1d2b; }
+.desplegable > summary { cursor: pointer; padding: 12px 16px; font-weight: 700; list-style: none; }
+.desplegable > summary::-webkit-details-marker { display: none; }
+.desplegable > summary::after { content: '▾'; float: right; color: var(--suave); transition: transform .15s; }
+.desplegable[open] > summary::after { transform: rotate(180deg); }
+.desplegable > summary small { color: var(--suave); font-weight: 500; }
+.desplegable .turnos { padding: 0 10px 10px; }
+.turno { scroll-margin-top: calc(var(--alto-cab, 70px) + 230px); }
+@media (max-width: 600px) {
+  /* En el móvil, los dos luchadores uno al lado del otro y más pequeños para que quepan fijos */
+  .combate .ring { grid-template-columns: 1fr auto 1fr; gap: 6px; }
+  .combate .ring .vs { font-size: 14px; }
+  .combate .luchador { padding: 8px 6px; }
+  .combate .luchador .img.grande { transform: none; margin: 0; zoom: .8; }
+  .combate .luchador .quien { font-size: 14px; }
+  .combate .luchador .entrenador-de { font-size: 11px; margin: 0 0 6px; }
+  .combate .luchador .corona { position: static; }
+  .turno { scroll-margin-top: calc(var(--alto-cab, 70px) + 170px); }
+}
