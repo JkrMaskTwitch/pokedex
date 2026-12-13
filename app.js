@@ -278,7 +278,7 @@
       }
     }
     const suyos = combates.filter(c => [c.a && c.a.u, c.b && c.b.u].map(x => String(x || '').toLowerCase()).includes(login)).slice(0, 5);
-    const listaSuyos = suyos.length ? `<div class="combates-entrenador"><h2>Últimos combates</h2>${filasCombates(suyos)}</div>` : '';
+    const listaSuyos = suyos.length ? `<div class="combates-entrenador"><h2>Últimos combates</h2>${filasCombates(suyos, login)}</div>` : '';
     app.innerHTML = `<section class="entrenador">
       ${selectorDex(login)}
       <h1>${esc(nombre)}</h1>
@@ -303,13 +303,19 @@
   let esperaCombate = 0, repeticion = 0;
   function marcarNav(n) { document.querySelectorAll('.cabecera .nav a').forEach(a => { if (a.dataset.nav === n) a.setAttribute('aria-current', 'page'); }); }
   const nombreDe = l => l.f && l.f !== l.n ? l.f : l.n;   // forma final (megaevolucionado...) si se transformó
-  function filasCombates(lista) {
+  // yo = el entrenador desde el que se mira (su página, o quien se ha buscado en este navegador). Si no ha luchado en ese
+  // combate, se mira desde quien retó. Verde = he ganado; rojo = he perdido.
+  function filasCombates(lista, yo) {
+    yo = String(yo || '').toLowerCase();
     return `<ol class="lista-combates">${lista.map(c => {
       const g = c.gana === 'b' ? c.b : c.a, p = c.gana === 'b' ? c.a : c.b;
-      return `<li><a href="?c=${c.id}" data-c="${c.id}">
+      const lado = yo && String(c.b.u || '').toLowerCase() === yo && String(c.a.u || '').toLowerCase() !== yo ? 'b' : 'a';
+      const res = c.gana === lado ? 'gano' : 'pierdo';
+      const mini = x => `<span class="mini-l${c.gana === x ? '' : ' derrota'}">${sprite(pokePorClave(c[x].c), 'mini')}</span>`;
+      return `<li class="${res}"><a href="?c=${c.id}" data-c="${c.id}" title="${res === 'gano' ? 'Victoria' : 'Derrota'} de @${esc(c[lado].u)}">
         <span class="num">#${c.id}</span>
-        <span class="lados">${sprite(pokePorClave(c.a.c), 'mini')}<b>${esc(c.a.n)}</b> <small>@${esc(c.a.u)}</small>
-          <span class="vs">vs</span>${sprite(pokePorClave(c.b.c), 'mini')}<b>${esc(c.b.n)}</b> <small>@${esc(c.b.u)}</small></span>
+        <span class="lados">${mini('a')}<b>${esc(c.a.n)}</b> <small>@${esc(c.a.u)}</small>
+          <span class="vs">vs</span>${mini('b')}<b>${esc(c.b.n)}</b> <small>@${esc(c.b.u)}</small></span>
         <span class="res">🏆 @${esc(g.u)}</span><span class="cuando">${esc(fecha(c.fecha))}</span></a></li>`;
     }).join('')}</ol>`;
   }
@@ -318,7 +324,7 @@
     app.innerHTML = `<section class="portada combates">
       <h1>Combates Pokémon</h1>
       <p>${combates.length ? 'Los últimos combates del directo. Toca uno para verlo turno a turno.' : 'Aún no hay combates. ¡Canjea «Combate Pokemon» en el directo y escribe el usuario de tu rival!'}</p>
-      ${combates.length ? filasCombates(combates) : ''}
+      ${combates.length ? filasCombates(combates, recordado()) : ''}
     </section>`;
     enlacesInternos(app);
   }
@@ -400,6 +406,7 @@
     const filas = [...app.querySelectorAll('.turnos .turno')], t = c.t || [];
     app.querySelector('.combate').classList.add('repitiendo');
     filas.forEach(f => f.classList.remove('visto', 'actual'));
+    app.querySelectorAll('.luchador').forEach(el => el.classList.remove('ko'));
     pintarVida(c, c.a.max, c.b.max);
     let i = 0;
     const paso = () => {
@@ -408,6 +415,7 @@
       filas[i].classList.add('visto', 'actual');
       filas[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       pintarVida(c, t[i][2], t[i][3]);
+      app.querySelectorAll('.luchador').forEach(el => el.classList.toggle('ko', Number(el.dataset.x === 'b' ? t[i][3] : t[i][2]) <= 0));
       i++; repeticion = setTimeout(paso, 600);
     };
     paso();
