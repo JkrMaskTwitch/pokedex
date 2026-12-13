@@ -47,6 +47,12 @@
     const cel = CAT.celda, cols = CAT.columnas;
     return `<div class="img ${clase || ''}" style="background-image:url(img/${p.hoja}.jpg);background-position:-${(p.idx % cols) * cel}px -${Math.floor(p.idx / cols) * cel}px"></div>`;
   }
+  // Imagen grande animada (acompañante y combate); hasta que carga el gif (o si no hay) se ve la miniatura
+  function spriteAnim(p) {
+    if (!p || !p.anim) return sprite(p, 'grande');
+    const src = 'anim/' + p.anim.split('/').map(encodeURIComponent).join('/') + '.gif';
+    return `<div class="anim-grande">${sprite(p, 'grande')}<img src="${src}" alt="${esc(p.nombre)}" onload="this.parentNode.classList.add('lista')" onerror="this.remove()"></div>`;
+  }
   const fecha = s => { const f = new Date(s); return isNaN(f) ? '' : f.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }); };
   const enlaceE = u => `<a href="?e=${encodeURIComponent(u)}" data-e="${esc(u)}">@${esc(u)}</a>`;
   const barra = (v, max, clase) => `<span class="barra-vida ${clase || ''}"><i style="width:${max > 0 ? Math.max(0, Math.min(100, 100 * v / max)).toFixed(1) : 0}%"></i></span>`;
@@ -208,7 +214,7 @@
           ? `<li><span class="pos">${i + 1}</span><b>${esc(m[0])}</b><small>${m[1] > 0 ? 'poder ' + m[1] : 'sin daño'}</small></li>`
           : `<li class="libre"><span class="pos">${i + 1}</span>hueco libre</li>`).join('');
         acomp = `<div class="ficha-acomp" id="acompanante">
-          ${sprite(p, 'grande')}
+          ${spriteAnim(p)}
           <div class="datos">
             <div class="titulo"><span class="etq">★ Acompañante</span><b>${esc(p.nombre)}</b></div>
             <div class="nivel-xp"><span class="nv">Nivel ${nv}</span>
@@ -286,7 +292,7 @@
     const hpA = ult ? ult[2] : c.a.max, hpB = ult ? ult[3] : c.b.max;
     const gana = c.gana === 'b' ? c.b : c.a, pierde = c.gana === 'b' ? c.a : c.b;
     const luchador = (l, x, hp) => `<div class="luchador ${c.gana === x ? 'ganador' : 'perdedor'}" data-x="${x}">
-      ${sprite(pokePorClave(l.c), 'grande')}
+      ${spriteAnim(pokePorClave(l.c))}
       <div class="quien"><b class="nombre">${esc(nombreDe(l))}</b> <span class="nv">Nv. ${l.nv}</span></div>
       <div class="entrenador-de">${enlaceE(l.u)}${l.e ? ` · <small>${esc(l.e)}</small>` : ''}</div>
       <div class="vida">${barra(hp, l.max)}<span class="ps"><span class="hp">${hp}</span> / ${l.max} PS</span></div>
@@ -296,6 +302,7 @@
       <p class="volver"><a href="?combates" data-combates>← Todos los combates</a></p>
       <h1>Combate #${c.id}</h1>
       <p class="resumen">${esc(fecha(c.fecha))} · ${t.length} ataques</p>
+      <div class="fijo-combate">
       <div class="ring">${luchador(c.a, 'a', hpA)}<div class="vs">VS</div>${luchador(c.b, 'b', hpB)}</div>
       <div class="resultado">
         <p class="gana">🏆 Gana <b>${esc(nombreDe(gana))}</b> de ${enlaceE(gana.u)} contra ${esc(nombreDe(pierde))} de ${enlaceE(pierde.u)}${c.motivo === 'tiempo' ? ' <small>(el combate se alargó demasiado: gana quien conservaba más vida)</small>' : ''}</p>
@@ -303,6 +310,7 @@
         ${c.gana === 'a' ? `<p class="nota">@${esc(c.a.u)} recupera sus puntos del canal.</p>` : ''}
       </div>
       <div class="controles"><button id="repetir" type="button">▶ Ver paso a paso</button></div>
+      </div>
       <details class="desplegable" id="desplegable">
         <summary>⚔️ Turno a turno <small>(${t.length} ataques)</small></summary>
         <ol class="turnos">${t.map((x, i) => `<li class="turno ${x[1] === 'b' ? 'b' : 'a'}" data-i="${i}">
@@ -312,10 +320,18 @@
     </section>`;
     enlacesInternos(app);
     altoCabecera();
-    document.getElementById('repetir').addEventListener('click', () => { document.getElementById('desplegable').open = true; repetir(c); });
-    // Al cerrar el desplegable se para la repetición y se vuelve al resultado final
-    document.getElementById('desplegable').addEventListener('toggle', ev => { if (!ev.target.open && repeticion) { pararRepeticion(); app.querySelector('.combate').classList.remove('repitiendo'); pintarVida(c, hpA, hpB); } });
+    // El botón empieza o para la repetición; al cerrar el desplegable también se para
+    const fin = () => { pararRepeticion(); app.querySelector('.combate').classList.remove('repitiendo'); pintarVida(c, hpA, hpB); document.getElementById('repetir').textContent = '▶ Ver paso a paso'; };
+    finRepeticion = fin;
+    document.getElementById('repetir').addEventListener('click', () => {
+      if (repeticion) { fin(); return; }
+      document.getElementById('desplegable').open = true;
+      document.getElementById('repetir').textContent = '⏹ Parar';
+      repetir(c);
+    });
+    document.getElementById('desplegable').addEventListener('toggle', ev => { if (!ev.target.open && repeticion) fin(); });
   }
+  let finRepeticion = () => { };
   function pintarVida(c, hpA, hpB) {
     for (const [x, hp, max] of [['a', hpA, c.a.max], ['b', hpB, c.b.max]]) {
       const el = app.querySelector(`.luchador[data-x="${x}"]`); if (!el) continue;
@@ -325,7 +341,11 @@
   }
   function pararRepeticion() { clearTimeout(repeticion); repeticion = 0; }
   // Los luchadores se quedan fijos justo debajo de la cabecera (que también es fija)
-  function altoCabecera() { const cab = document.querySelector('.cabecera'); if (cab) document.documentElement.style.setProperty('--alto-cab', cab.offsetHeight + 'px'); }
+  function altoCabecera() {
+    const cab = document.querySelector('.cabecera'), fijo = document.querySelector('.fijo-combate'), raiz = document.documentElement.style;
+    if (cab) raiz.setProperty('--alto-cab', cab.offsetHeight + 'px');
+    if (fijo) raiz.setProperty('--alto-fijo', fijo.offsetHeight + 'px');
+  }
   window.addEventListener('resize', altoCabecera);
   function repetir(c) {
     pararRepeticion();
@@ -336,7 +356,7 @@
     let i = 0;
     const paso = () => {
       if (i > 0) filas[i - 1].classList.remove('actual');
-      if (i >= t.length) { app.querySelector('.combate').classList.remove('repitiendo'); return; }
+      if (i >= t.length) { finRepeticion(); return; }
       filas[i].classList.add('visto', 'actual');
       filas[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       pintarVida(c, t[i][2], t[i][3]);
