@@ -340,3 +340,6 @@ body:has(.combate) .pie { display: none; }
 
 /* Ficha del entrenador: debajo de su último combate, enlace a todos */
 .combates-entrenador .ver-todos { margin: 8px 0 0; font-size: 13px; text-align: right; }
+
+/* Combate: paso previo (los dos con toda su vida) */
+.turno.inicio { border-left-color: var(--suave); font-weight: 600; }
