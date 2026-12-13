@@ -253,7 +253,7 @@
     const nombre = e.n || login;
     document.title = nombre + ' · Mask Pokédex';
     const cap = capturasDe(login), tot = contar(login);
-    // Acompañante (lo elige con !acompañante en el chat): nivel, experiencia y movimientos; y sus últimos combates
+    // Acompañante (lo elige con !acompañante en el chat): nivel, experiencia y movimientos; y su último combate (el resto, en Combates)
     let acomp = '';
     if (e.a) {
       // e.ai = s_<clave> si el acompañante es el shiny (tiene su propio nivel)
@@ -291,8 +291,8 @@
         </div>`;
       }
     }
-    const suyos = combates.filter(c => [c.a && c.a.u, c.b && c.b.u].map(x => String(x || '').toLowerCase()).includes(login)).slice(0, 5);
-    const listaSuyos = suyos.length ? `<div class="combates-entrenador"><h2>Últimos combates</h2>${filasCombates(suyos, login)}</div>` : '';
+    const suyos = combates.filter(c => [c.a && c.a.u, c.b && c.b.u].map(x => String(x || '').toLowerCase()).includes(login)).slice(0, 1);
+    const listaSuyos = suyos.length ? `<div class="combates-entrenador"><h2>Último combate</h2>${filasCombates(suyos, login)}<p class="ver-todos"><a href="?combates" data-combates>Ver todos los combates →</a></p></div>` : '';
     app.innerHTML = `<section class="entrenador">
       ${selectorDex(login)}
       <h1>${esc(nombre)}</h1>
