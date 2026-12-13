@@ -210,3 +210,9 @@ code { background: var(--ficha); padding: 1px 6px; border-radius: 5px; }
   .turno { grid-template-columns: 28px 1fr; }
   .turno .ps { grid-column: 2; }
 }
+
+/* Pokédex general (pestaña de la barra) */
+.mi-pokedex { margin: 4px 0 14px; color: var(--suave); }
+.mi-pokedex .boton { display: inline-block; padding: 8px 14px; border-radius: 8px; background: var(--ficha); color: var(--texto); font-weight: 700; text-decoration: none; box-shadow: inset 0 -2px 0 var(--acento); }
+.mi-pokedex .boton:hover { filter: brightness(1.15); }
+.poke .nivel.veces { color: var(--suave); font-weight: 600; }
