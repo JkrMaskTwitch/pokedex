@@ -303,12 +303,18 @@
         ${c.gana === 'a' ? `<p class="nota">@${esc(c.a.u)} recupera sus puntos del canal.</p>` : ''}
       </div>
       <div class="controles"><button id="repetir" type="button">▶ Ver paso a paso</button></div>
-      <ol class="turnos">${t.map((x, i) => `<li class="turno ${x[1] === 'b' ? 'b' : 'a'}" data-i="${i}">
-        <span class="n">${i + 1}</span><span class="txt">${esc(x[0])}</span>
-        <span class="ps">${esc(c.a.n)} ${x[2]} · ${esc(c.b.n)} ${x[3]}</span></li>`).join('')}</ol>
+      <details class="desplegable" id="desplegable">
+        <summary>⚔️ Turno a turno <small>(${t.length} ataques)</small></summary>
+        <ol class="turnos">${t.map((x, i) => `<li class="turno ${x[1] === 'b' ? 'b' : 'a'}" data-i="${i}">
+          <span class="n">${i + 1}</span><span class="txt">${esc(x[0])}</span>
+          <span class="ps">${esc(c.a.n)} ${x[2]} · ${esc(c.b.n)} ${x[3]}</span></li>`).join('')}</ol>
+      </details>
     </section>`;
     enlacesInternos(app);
-    document.getElementById('repetir').addEventListener('click', () => repetir(c));
+    altoCabecera();
+    document.getElementById('repetir').addEventListener('click', () => { document.getElementById('desplegable').open = true; repetir(c); });
+    // Al cerrar el desplegable se para la repetición y se vuelve al resultado final
+    document.getElementById('desplegable').addEventListener('toggle', ev => { if (!ev.target.open && repeticion) { pararRepeticion(); app.querySelector('.combate').classList.remove('repitiendo'); pintarVida(c, hpA, hpB); } });
   }
   function pintarVida(c, hpA, hpB) {
     for (const [x, hp, max] of [['a', hpA, c.a.max], ['b', hpB, c.b.max]]) {
@@ -318,6 +324,9 @@
     }
   }
   function pararRepeticion() { clearTimeout(repeticion); repeticion = 0; }
+  // Los luchadores se quedan fijos justo debajo de la cabecera (que también es fija)
+  function altoCabecera() { const cab = document.querySelector('.cabecera'); if (cab) document.documentElement.style.setProperty('--alto-cab', cab.offsetHeight + 'px'); }
+  window.addEventListener('resize', altoCabecera);
   function repetir(c) {
     pararRepeticion();
     const filas = [...app.querySelectorAll('.turnos .turno')], t = c.t || [];
