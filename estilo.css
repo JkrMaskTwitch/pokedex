@@ -306,3 +306,12 @@ code { background: var(--ficha); padding: 1px 6px; border-radius: 5px; }
 .poke.med-diamante { border: 2px solid #6fd8ff; box-shadow: 0 0 10px rgba(111, 216, 255, .45); }
 .poke.med-maestria { border: 2px solid #c77dff; box-shadow: 0 0 12px rgba(199, 125, 255, .6), inset 0 0 10px rgba(199, 125, 255, .25); }
 .poke[class*="med-"] { padding: 7px 3px 5px; }   /* el borde es 1 px más grueso: la tarjeta no cambia de tamaño */
+
+/* Combates: borde verde si he ganado, rojo si he perdido; el Pokémon que pierde, en gris */
+.lista-combates li.gano a { box-shadow: inset 0 0 0 2px #3fbf7f; }
+.lista-combates li.pierdo a { box-shadow: inset 0 0 0 2px #e5484d; }
+.lista-combates .mini-l { display: inline-flex; vertical-align: middle; }
+.lista-combates .mini-l.derrota { filter: grayscale(1); opacity: .55; }
+.luchador .anim-grande, .luchador > .img { transition: filter .4s, opacity .4s; }
+.combate:not(.repitiendo) .luchador.perdedor :is(.anim-grande, .img),
+.luchador.ko :is(.anim-grande, .img) { filter: grayscale(1); opacity: .6; }
