@@ -403,9 +403,10 @@
     for (const x of ['a', 'b']) {
       const el = app.querySelector(`.luchador[data-x="${x}"]`), f = formaEn(c, x, i); if (!el || String(el.dataset.forma) === String(f)) continue;
       el.dataset.forma = f;
-      el.querySelector('.spr').innerHTML = spriteAnim(pokeForma(c[x], f));
-      el.querySelector('.nombre').textContent = nombreForma(c[x], f);
-      el.classList.remove('cambio'); void el.offsetWidth; el.classList.add('cambio');
+      // El Pokémon se encoge hasta 0 y la nueva forma crece desde 0 hasta su tamaño (unos 0,4 s en total)
+      const spr = el.querySelector('.spr'), html = spriteAnim(pokeForma(c[x], f)), nom = nombreForma(c[x], f);
+      clearTimeout(el._cambio); spr.classList.add('encoger');
+      el._cambio = setTimeout(() => { spr.innerHTML = html; el.querySelector('.nombre').textContent = nom; spr.classList.remove('encoger'); }, 180);
     }
   }
   // El recuadro de los turnos ocupa lo que queda de pantalla: la página no se mueve y, si hay más turnos, sale su barra
