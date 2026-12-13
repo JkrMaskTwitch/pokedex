@@ -31,6 +31,19 @@
     });
   }
   async function cargarCombates() { await cargarJs('combates.js'); combates = Array.isArray(window.COMBATES) ? window.COMBATES : []; }
+  // Repositorio de GitHub de esta web (usuario.github.io/repo): de ahí se leen los combates recién subidos, sin esperar a Pages
+  const repoWeb = () => { const m = location.hostname.match(/^([^.]+)\.github\.io$/i), r = location.pathname.split('/')[1]; return m && r ? m[1] + '/' + r : ''; };
+  let repoFalla = false;
+  async function combatesDelRepo() {
+    const repo = repoWeb(); if (!repo || repoFalla) return false;
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}/contents/combates.js`, { headers: { Accept: 'application/vnd.github.raw' }, cache: 'no-store' });
+      if (!r.ok) { if (r.status === 403 || r.status === 429) repoFalla = true; return false; }
+      const txt = (await r.text()).trim().replace(/^window\.COMBATES\s*=\s*/, '').replace(/;\s*$/, '');
+      const lista = JSON.parse(txt); if (!Array.isArray(lista)) return false;
+      combates = lista; return true;
+    } catch (e) { return false; }
+  }
   async function cargarCapturas() {
     await Promise.all([cargarJs('capturas.js'), cargarCombates()]);
     datos = window.CAPTURAS || { e: {} };
@@ -344,14 +357,19 @@
   function verCombate(id, intentos) {
     const c = combates.find(x => Number(x.id) === id);
     if (!c) {
-      // Recién terminado: la web tarda alrededor de un minuto en publicarlo. Se vuelve a mirar sola.
+      // Recién terminado: se sube en un par de segundos, pero la web (GitHub Pages) tarda un minuto en publicarlo.
+      // Mientras, se lee directamente del repositorio cada 3 s (al momento); si eso falla, se espera a la web cada 10 s.
       intentos = intentos || 0;
       document.title = 'Combate #' + id + ' · Mask Pokédex';
-      app.innerHTML = intentos < 24
-        ? `<p class="aviso">⚔️ El combate #${esc(id)} se está subiendo…<br>Esta página se actualizará sola en cuanto esté (suele tardar un minuto).</p>`
+      const max = 60;
+      app.innerHTML = intentos < max
+        ? `<p class="aviso">⚔️ El combate #${esc(id)} se está subiendo…<br>Esta página se abrirá sola en cuanto esté (unos segundos).</p>`
         : `<p class="aviso">No encuentro el combate #${esc(id)}. <a href="?combates" data-combates>Ver todos los combates</a></p>`;
       enlacesInternos(app);
-      if (intentos < 24) esperaCombate = setTimeout(async () => { await cargarCombates(); verCombate(id, intentos + 1); }, 10000);
+      if (intentos < max) esperaCombate = setTimeout(async () => {
+        if (!(intentos < 40 && await combatesDelRepo())) await cargarCombates();
+        verCombate(id, intentos + 1);
+      }, intentos < 40 && repoWeb() ? 3000 : 10000);
       return;
     }
     document.title = `${c.a.n} vs ${c.b.n} · Combate #${c.id} · Mask Pokédex`;
